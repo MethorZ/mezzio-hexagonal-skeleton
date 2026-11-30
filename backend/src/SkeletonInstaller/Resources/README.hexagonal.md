@@ -1,6 +1,6 @@
 # Project
 
-> Mezzio application with PHP 8.5.12+ using Hexagonal Architecture (Ports & Adapters)
+> Mezzio application with PHP 8.5.13+ using Hexagonal Architecture (Ports & Adapters)
 
 ## Quick Start
 

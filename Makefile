@@ -20,8 +20,8 @@ setup: ## Initial project setup (run once)
 
 install: ## Install/update dependencies
 	@echo "$(BLUE)Installing dependencies...$(NC)"
-	@docker build -t methorz-skeleton-installer:8.5.12 docker/installer
-	@docker run --rm -v "$$(pwd)/backend:/app" -w /app --entrypoint composer methorz-skeleton-installer:8.5.12 install
+	@docker build -t methorz-skeleton-installer:8.5.13 docker/installer
+	@docker run --rm -v "$$(pwd)/backend:/app" -w /app --entrypoint composer methorz-skeleton-installer:8.5.13 install
 	@echo "$(GREEN)Dependencies installed$(NC)"
 
 start: ## Start development environment

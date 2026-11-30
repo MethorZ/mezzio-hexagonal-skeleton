@@ -1,6 +1,6 @@
 # Project
 
-> Mezzio application with PHP 8.5.12+ using minimal architecture
+> Mezzio application with PHP 8.5.13+ using minimal architecture
 
 ## Quick Start
 

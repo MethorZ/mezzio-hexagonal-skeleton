@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.1.1] - 2026-11-30
+
+### Security
+- PHP requirement raised to `~8.5.13`. PHP 8.5.13 fixes use-after-free bugs that can lead to remote code execution (CVE-2026-129474, CVE-2026-129496), PHP-FPM request smuggling (CVE-2026-129289) and a PHP-FPM local privilege escalation (CVE-2026-129291), among others. Docker images and the installer image are pinned to `php:8.5.13`.
+- Development dependency `phpunit/phpunit` raised to `^13.4.4` (CVE-2026-119193: code execution via a shared temporary directory in PHPT coverage handling).
+
 ## [3.1.0] - 2026-10-22
 
 ### Added

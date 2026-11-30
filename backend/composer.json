@@ -1,6 +1,6 @@
 {
     "name": "methorz/mezzio-hexagonal-skeleton",
-    "description": "Mezzio skeleton with architecture choice: minimal or hexagonal (DDD). Includes optional packages for modern PHP 8.5.12+ REST API development.",
+    "description": "Mezzio skeleton with architecture choice: minimal or hexagonal (DDD). Includes optional packages for modern PHP 8.5.13+ REST API development.",
     "type": "project",
     "license": "MIT",
     "config": {
@@ -10,7 +10,7 @@
             "laminas/laminas-component-installer": true
         },
         "platform": {
-            "php": "8.5.12"
+            "php": "8.5.13"
         }
     },
     "minimum-stability": "dev",
@@ -28,7 +28,7 @@
         }
     },
     "require": {
-        "php": "~8.5.12",
+        "php": "~8.5.13",
         "laminas/laminas-config-aggregator": "^1.20",
         "laminas/laminas-diactoros": "^3.9",
         "laminas/laminas-servicemanager": "^4.5",
@@ -39,7 +39,7 @@
     "require-dev": {
         "laminas/laminas-development-mode": "^3.15",
         "phpstan/phpstan": "^2.3",
-        "phpunit/phpunit": "^13.4",
+        "phpunit/phpunit": "^13.4.4",
         "roave/security-advisories": "dev-latest",
         "slevomat/coding-standard": "^8.31",
         "squizlabs/php_codesniffer": "^4.0.1"

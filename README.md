@@ -1,8 +1,8 @@
 # Mezzio Skeleton with Architecture Choice
 
-> Mezzio skeleton with architecture choice: **Minimal** or **Hexagonal (DDD)**. Modern PHP 8.5.12+ development with optional packages.
+> Mezzio skeleton with architecture choice: **Minimal** or **Hexagonal (DDD)**. Modern PHP 8.5.13+ development with optional packages.
 
-[![PHP Version](https://img.shields.io/badge/php-~8.5.12-blue)](https://www.php.net/)
+[![PHP Version](https://img.shields.io/badge/php-~8.5.13-blue)](https://www.php.net/)
 [![Mezzio](https://img.shields.io/badge/mezzio-%5E3.28-purple)](https://docs.mezzio.dev/)
 [![Docker](https://img.shields.io/badge/docker-ready-brightgreen)](https://www.docker.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
@@ -11,7 +11,7 @@
 
 A modern Mezzio skeleton that lets you **choose your architecture** during setup:
 
-- **PHP 8.5.12+** with strict types
+- **PHP 8.5.13+** with strict types
 - **Mezzio Framework** for PSR-15 middleware
 - **Laminas ServiceManager** for dependency injection
 - **FastRoute** for high-performance routing
@@ -54,11 +54,11 @@ During the interactive setup, you'll choose between two architectural approaches
 composer create-project methorz/mezzio-hexagonal-skeleton my-project
 ```
 
-> **Note:** If you have PHP < 8.5.12 on your host machine, use:
+> **Note:** If you have PHP < 8.5.13 on your host machine, use:
 > ```bash
 > composer create-project methorz/mezzio-hexagonal-skeleton my-project --ignore-platform-req=php
 > ```
-> This is safe because everything runs in Docker with PHP 8.5.12.
+> This is safe because everything runs in Docker with PHP 8.5.13.
 
 That's it! The setup will automatically:
 - Run the interactive package installer
