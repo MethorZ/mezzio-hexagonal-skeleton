@@ -1,4 +1,4 @@
-FROM php:8.5.13-cli-trixie
+FROM php:8.6.0-cli-trixie
 RUN apt-get update \
     && apt-get install -y --no-install-recommends default-mysql-client git unzip \
     && docker-php-ext-install pdo_mysql \
