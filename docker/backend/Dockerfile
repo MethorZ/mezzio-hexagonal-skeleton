@@ -1,7 +1,7 @@
 # ============================================
 # Development Stage - PHP 8.5 FPM + Nginx
 # ============================================
-FROM php:8.5.13-fpm-trixie AS development
+FROM php:8.6.0-fpm-trixie AS development
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
@@ -77,7 +77,7 @@ CMD ["/usr/local/bin/start.sh"]
 # ============================================
 # Production Stage - PHP 8.5 FPM + Nginx
 # ============================================
-FROM php:8.5.13-fpm-trixie AS production
+FROM php:8.6.0-fpm-trixie AS production
 
 # Production by default, also when the image runs without docker-compose.prod.yml
 ENV APP_ENV=production
