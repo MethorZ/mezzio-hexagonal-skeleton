@@ -52,6 +52,10 @@ return function (Application $app, MiddlewareFactory $factory, ContainerInterfac
     // Seed the UrlHelper with the routing results:
     $app->pipe(UrlHelperMiddleware::class);
 
+    // Authentication middleware (e.g. methorz/jwt-auth-middleware) goes here: after routing and the
+    // implicit HEAD/OPTIONS middleware, immediately before dispatch. Placed earlier, a HEAD request
+    // to a protected GET route would skip the token check. The installer inserts it here.
+
     // Register the dispatch middleware in the middleware pipeline
     $app->pipe(DispatchMiddleware::class);
 

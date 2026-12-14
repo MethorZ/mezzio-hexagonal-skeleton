@@ -44,10 +44,11 @@ RUN { \
     } > /usr/local/etc/php/conf.d/opcache-dev.ini
 
 # Install Composer
-COPY --from=composer:2.10.3 /usr/bin/composer /usr/bin/composer
+COPY --from=composer/composer:2.11.4 /usr/bin/composer /usr/bin/composer
 
 # Configure Nginx
 COPY docker/backend/nginx.conf /etc/nginx/sites-available/default
+COPY docker/backend/nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
 RUN rm -f /etc/nginx/sites-enabled/default && \
     ln -s /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
 
@@ -77,6 +78,9 @@ CMD ["/usr/local/bin/start.sh"]
 # Production Stage - PHP 8.5 FPM + Nginx
 # ============================================
 FROM php:8.5.13-fpm-trixie AS production
+
+# Production by default, also when the image runs without docker-compose.prod.yml
+ENV APP_ENV=production
 
 # Install system dependencies (minimal for production)
 # default-mysql-client: start.sh waits for the database before starting PHP-FPM
@@ -113,10 +117,11 @@ RUN { \
     } > /usr/local/etc/php/conf.d/opcache-prod.ini
 
 # Install Composer
-COPY --from=composer:2.10.3 /usr/bin/composer /usr/bin/composer
+COPY --from=composer/composer:2.11.4 /usr/bin/composer /usr/bin/composer
 
 # Configure Nginx (Production with restricted CORS)
 COPY docker/backend/nginx-prod.conf /etc/nginx/sites-available/default
+COPY docker/backend/nginx-security-headers.conf /etc/nginx/snippets/security-headers.conf
 RUN rm -f /etc/nginx/sites-enabled/default && \
     ln -s /etc/nginx/sites-available/default /etc/nginx/sites-enabled/default
 

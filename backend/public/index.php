@@ -59,20 +59,20 @@ use Psr\Container\ContainerInterface;
         http_response_code(500);
         header('Content-Type: application/json');
 
-        if (getenv('APP_ENV') === 'production') {
-            // Production: generic error message
-            echo json_encode([
-                'error'   => 'Internal Server Error',
-                'message' => 'An unexpected error occurred.',
-            ]);
-        } else {
-            // Development: show full error details
+        if (getenv('APP_ENV') === 'development') {
+            // Development only: show full error details
             echo json_encode([
                 'error'   => 'Internal Server Error',
                 'message' => $exception->getMessage(),
                 'file'    => $exception->getFile(),
                 'line'    => $exception->getLine(),
                 'trace'   => explode("\n", $exception->getTraceAsString()),
+            ]);
+        } else {
+            // Any other or missing APP_ENV (production, staging, unset): generic error message
+            echo json_encode([
+                'error'   => 'Internal Server Error',
+                'message' => 'An unexpected error occurred.',
             ]);
         }
 

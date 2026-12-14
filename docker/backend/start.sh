@@ -33,9 +33,14 @@ fi
 
 # Wait for database to be ready
 echo "⏳ Waiting for database..."
+if [ -z "${DB_PASSWORD:-}" ]; then
+    echo "❌ DB_PASSWORD is not set (run ./setup.sh, or set it in .env.prod for production)"
+    exit 1
+fi
 timeout=60
 counter=0
-while ! mysql -h"${DB_HOST:-database}" -P"${DB_PORT:-3306}" -u"${DB_USER:-app_user}" -p"${DB_PASSWORD:-app_password}" --skip-ssl -e "SELECT 1" >/dev/null 2>&1; do
+# The password goes through the environment, not the command line (visible in ps)
+while ! MYSQL_PWD="$DB_PASSWORD" mysql -h"${DB_HOST:-database}" -P"${DB_PORT:-3306}" -u"${DB_USER:-app_user}" --skip-ssl -e "SELECT 1" >/dev/null 2>&1; do
     sleep 2
     counter=$((counter + 2))
     if [ $counter -ge $timeout ]; then
@@ -45,17 +50,18 @@ while ! mysql -h"${DB_HOST:-database}" -P"${DB_PORT:-3306}" -u"${DB_USER:-app_us
 done
 echo "✅ Database is ready"
 
-# Run database migrations
-echo "🗄️  Running database migrations..."
-if [ -f "/var/www/html/bin/doctrine-migrations" ]; then
-    chmod +x /var/www/html/bin/doctrine-migrations
-    cd /var/www/html
-    php bin/doctrine-migrations migrate --no-interaction || {
-        echo "⚠️  Migration failed, but continuing..."
-    }
+# Run database migrations (Doctrine Migrations, when installed). A failed migration stops the
+# container: the application must not run against a schema it does not expect.
+cd /var/www/html
+if [ -x vendor/bin/doctrine-migrations ] && [ -f migrations.php ] && [ -f migrations-db.php ]; then
+    echo "🗄️  Running database migrations..."
+    if ! vendor/bin/doctrine-migrations migrate --no-interaction --allow-no-migration; then
+        echo "❌ Database migrations failed"
+        exit 1
+    fi
     echo "✅ Migrations completed"
 else
-    echo "⚠️  Migrations binary not found, skipping..."
+    echo "ℹ️  Doctrine Migrations not installed, skipping migrations"
 fi
 
 echo "✅ Backend ready!"

@@ -7,6 +7,39 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.2.0] - 2026-12-14
+
+### Added
+- `error_handler.status_map` configuration for the skeleton's JSON error handler: exception class (or parent class/interface) => HTTP status 400-599, first match wins, checked before `getStatusCode()`. Invalid entries raise an error when the error handler is created instead of being ignored.
+- `.github/dependabot.yml`: weekly updates for Composer (`/`, `/backend`), GitHub Actions and the Docker images (`docker/backend`, `docker/installer`).
+- `docker/mysql/init/`, which `docker-compose.prod.yml` mounts at `/docker-entrypoint-initdb.d`; the directory was missing from the repository. Put `.sql`, `.sql.gz` or `.sh` files there to run them on the first start with an empty data volume.
+
+### Changed
+- **Breaking (optional packages):** methorz package floors raised to the 2026-12-14 releases: http-dto `^4.0` (strict scalar casts, ISO-8601 dates only, malformed JSON answers 400; see its UPGRADE.md), swift-db `^2.0` (identifiers are validated and quoted, `update()`/`delete()` refuse joins, limits and ordering; see its UPGRADE.md), http-problem-details `^1.2`, http-request-logger `^1.3`, http-cache-middleware `^1.2`, openapi-generator `^1.2`, jwt-auth-middleware `^1.3`. All of them allow PHP 8.6.
+- PHP requirement is now `~8.5.13 || ~8.6.0`. Docker images and the installer image stay on PHP 8.5.13.
+- Direct dependencies raised: laminas-config-aggregator `^1.21`, laminas-servicemanager `^4.6`, mezzio `^3.29`, mezzio-fastroute `^3.15`, mezzio-helpers `^5.21`; development: laminas-development-mode `^3.16`, phpstan `^2.4`, slevomat/coding-standard `^8.32`, monolog `^3.13`.
+- Database images moved to the 8.4 LTS series: `mysql:8.4` (development) and `percona/percona-server:8.4` (production). Existing 8.0 data volumes need the steps in README, "Upgrading from MySQL 8.0".
+- Composer 2.11.4 in the Docker images, copied from `composer/composer`.
+
+### Security
+- Dependency floors raised: laminas-diactoros `^3.10.1`, symfony/validator, cache and console `^7.4.23 || ^8.1.11`, phpunit `^13.5`, squizlabs/php_codesniffer `^4.0.4`.
+- The development database port is bound to `127.0.0.1` only.
+- Nginx no longer sends its version number and sets `X-XSS-Protection: 0` (the browser XSS auditor it enabled is itself exploitable).
+- **High: public default database credentials.** `setup.sh` wrote `root` / `app_password` and a fixed `JWT_SECRET` into `.env`, and `docker-compose.prod.yml` loaded that same file, so these values could reach production. `setup.sh` now generates the database passwords and `JWT_SECRET` (file mode 600) and warns about old defaults in an existing `.env`. `docker-compose.yml` and `docker-compose.prod.yml` have no default passwords (`${VAR:?}`), and production reads the separate `.env.prod` (template `.env.prod.example`, git-ignored): `make deploy-prod`, `make stop-prod` and `scripts/build.sh` pass `--env-file .env.prod`. `docker-compose.prod.yml` requires `DEPLOY_ENV`, which only `.env.prod` sets, so running it without `--env-file .env.prod` stops instead of reading the development `.env`; add `DEPLOY_ENV=production` to an existing `.env.prod`. `.env.example` leaves the passwords and `JWT_SECRET` empty, so a copied file without real values does not start. No configuration falls back to `app_password` any more (`migrations.global.php`, `database.local.php.dist`, `docker/backend/start.sh`); `start.sh` stops when `DB_PASSWORD` is not set and passes it to `mysql` through `MYSQL_PWD` instead of the command line. The database healthchecks read the root password from the container environment instead of the command line. `make db-shell` uses the container's credentials.
+- **Medium: error details in production images.** The last-resort handler in `public/index.php` hid the exception message, file and trace only for `APP_ENV=production`, which the production image did not set. Details are now shown only for `APP_ENV=development`, and the production image sets `APP_ENV=production`.
+- **Medium: CORS allowed every origin with credentials.** `cors.global.php` defaulted to `*` with `credentials_allowed`. Origins now come only from the explicit `CORS_ALLOWED_ORIGINS` list (unset or empty: no cross-origin access), and credentials are allowed only when every entry is an exact origin: mezzio-cors matches entries with `fnmatch()`, so `*` and any pattern such as `https://*`, `**` or `*://*` would accept foreign origins. Nginx no longer handles CORS: the development configuration sent `Access-Control-Allow-Origin: *`, and both configurations answered every `OPTIONS` request with 204 before the application, which broke preflights for listed origins.
+- **Medium: unauthenticated write routes.** The hexagonal Article module's `POST`, `PUT` and `DELETE` routes required no authentication even with `methorz/jwt-auth-middleware` installed. They now set `'auth' => ['required' => true]`; `jwt-auth.global.php` maps the JWT exceptions to 401 (403 for missing scopes). The compose files pass `JWT_SECRET`, `JWT_ALGORITHM` and `CORS_ALLOWED_ORIGINS` to the backend container. Behaviour change: clients of these routes need a valid JWT.
+- **High: route options were dropped.** `config/routes.php` registered the module routes without their `options`, so route-level settings such as `'auth' => ['required' => true]` never reached `methorz/jwt-auth-middleware` and protected routes answered without a token. The options are now set on every route (a non-array value is an error).
+- **Medium: JWT middleware piped before the implicit HEAD/OPTIONS middleware.** The installer inserted `JwtAuthenticationMiddleware` directly after `RouteMiddleware`, so `ImplicitHeadMiddleware` could answer `HEAD` on a protected `GET` route without a token check. It is now piped immediately before `DispatchMiddleware`; the installer fails if that marker is missing from `pipeline.php`.
+- Low: static files served by the production Nginx lost all security headers (a location with its own `add_header` drops the inherited ones). The headers moved to `docker/backend/nginx-security-headers.conf`, included at server level and in the static file location.
+- Low: production PHP sets `session.cookie_samesite = Lax` and `zend.exception_ignore_args = On` (no function arguments, such as passwords, in stack traces).
+
+### Fixed
+- Production PHP configuration no longer references the deprecated `E_STRICT` constant.
+- Database migrations never ran: `start.sh` looked for `bin/doctrine-migrations` instead of `vendor/bin/doctrine-migrations` and ignored failures. Migrations now run at container start and a failure stops the container. `migrations-db.php` takes the connection from `doctrine.migrations.connection` instead of parsing the DSN, which broke once the DSN carried a port.
+- Without methorz/http-problem-details, JWT authentication failures answered 500: the JWT exceptions carry no status code. `jwt-auth.global.php` maps them to 401 (403 for missing scopes) through `error_handler.status_map`.
+- The development Nginx configuration dropped the security headers on static files (a location with its own `add_header` drops the inherited ones). It now includes `nginx-security-headers.conf` like production, which adds the Content-Security-Policy in development as well.
+
 ## [3.1.1] - 2026-11-30
 
 ### Security

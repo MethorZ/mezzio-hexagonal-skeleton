@@ -34,7 +34,8 @@ return [
                 'port' => (int) ($_ENV['DB_PORT'] ?? 3306),
                 'dbname' => $_ENV['DB_NAME'] ?? 'app_db',
                 'user' => $_ENV['DB_USER'] ?? 'app_user',
-                'password' => $_ENV['DB_PASSWORD'] ?? 'app_password',
+                // No default password: set DB_PASSWORD (setup.sh generates it into .env)
+                'password' => $_ENV['DB_PASSWORD'] ?? '',
                 'charset' => $_ENV['DB_CHARSET'] ?? 'utf8mb4',
             ],
 

@@ -9,6 +9,7 @@ use Composer\Factory;
 use Composer\IO\IOInterface;
 use Composer\Json\JsonFile;
 use Composer\Script\Event;
+use RuntimeException;
 
 use function copy;
 use function file_exists;
@@ -23,6 +24,7 @@ use function sprintf;
 use function strlen;
 use function strpos;
 use function substr_replace;
+use function trim;
 use function unlink;
 
 /**
@@ -47,7 +49,7 @@ class OptionalPackages
         'logging' => [
             'question'       => 'Install Monolog? (application logging - log errors, debug info to files)',
             'packages'       => [
-                'monolog/monolog' => '^3.12',
+                'monolog/monolog' => '^3.13',
             ],
             'config'         => 'logging.global.php',
             'devOnly'        => false,
@@ -58,7 +60,7 @@ class OptionalPackages
         'validation' => [
             'question'       => 'Install Symfony Validator? (validate request data with #[Assert\\*] attributes)',
             'packages'       => [
-                'symfony/validator' => '^7.4 || ^8.1',
+                'symfony/validator' => '^7.4.23 || ^8.1.11',
             ],
             'config'         => 'validation.global.php',
             'devOnly'        => false,
@@ -68,7 +70,7 @@ class OptionalPackages
         'caching' => [
             'question'       => 'Install Symfony Cache? (application-level caching - Redis, APCu, filesystem)',
             'packages'       => [
-                'symfony/cache' => '^7.4 || ^8.1',
+                'symfony/cache' => '^7.4.23 || ^8.1.11',
             ],
             'config'         => 'caching.global.php',
             'devOnly'        => false,
@@ -78,7 +80,7 @@ class OptionalPackages
         'console' => [
             'question'       => 'Install Symfony Console? (build CLI commands for your application)',
             'packages'       => [
-                'symfony/console' => '^7.4 || ^8.1',
+                'symfony/console' => '^7.4.23 || ^8.1.11',
             ],
             'config'         => null,
             'devOnly'        => false,
@@ -89,7 +91,7 @@ class OptionalPackages
         'methorz-dto' => [
             'question'       => 'Install methorz/http-dto? (auto-map JSON requests to typed PHP objects, zero-config)',
             'packages'       => [
-                'methorz/http-dto' => '^2.2.1',
+                'methorz/http-dto' => '^4.0',
             ],
             'config'         => null,
             'devOnly'        => false,
@@ -100,7 +102,7 @@ class OptionalPackages
         'methorz-problem-details' => [
             'question'       => 'Install methorz/http-problem-details? (error handler middleware - RFC 7807 JSON responses)',
             'packages'       => [
-                'methorz/http-problem-details' => '^1.1',
+                'methorz/http-problem-details' => '^1.2',
             ],
             'config'         => null,
             'devOnly'        => false,
@@ -111,7 +113,7 @@ class OptionalPackages
         'methorz-request-logger' => [
             'question'       => 'Install methorz/http-request-logger? (middleware to log all HTTP requests/responses)',
             'packages'       => [
-                'methorz/http-request-logger' => '^1.2.1',
+                'methorz/http-request-logger' => '^1.3',
             ],
             'config'         => null,
             'devOnly'        => false,
@@ -122,7 +124,7 @@ class OptionalPackages
         'methorz-cache' => [
             'question'       => 'Install methorz/http-cache-middleware? (HTTP caching with ETag/304 responses)',
             'packages'       => [
-                'methorz/http-cache-middleware' => '^1.1',
+                'methorz/http-cache-middleware' => '^1.2',
             ],
             'config'         => null,
             'devOnly'        => false,
@@ -133,7 +135,7 @@ class OptionalPackages
         'methorz-openapi' => [
             'question'       => 'Install methorz/openapi-generator? (auto-generate OpenAPI/Swagger docs from code)',
             'packages'       => [
-                'methorz/openapi-generator' => '^1.1',
+                'methorz/openapi-generator' => '^1.2',
             ],
             'config'         => 'openapi.yaml',
             'devOnly'        => false,
@@ -154,20 +156,22 @@ class OptionalPackages
         'jwt-auth' => [
             'question'       => 'Install methorz/jwt-auth-middleware? (JWT auth with HS256/RS256, zero-config)',
             'packages'       => [
-                'methorz/jwt-auth-middleware' => '^1.2.1',
+                'methorz/jwt-auth-middleware' => '^1.3',
             ],
             'config'         => 'jwt-auth.global.php',
             'devOnly'        => false,
             'configProvider' => '\\MethorZ\\JwtAuthMiddleware\\ConfigProvider::class',
-            // Middleware works without config (passthrough mode) - only validates routes with auth.required = true
+            // Middleware works without config (passthrough mode) - only validates routes with auth.required = true.
+            // It needs the RouteResult and must run after the implicit HEAD/OPTIONS middleware: placed
+            // earlier, HEAD on a protected GET route would skip the token check.
             'middleware'     => '\\MethorZ\\JwtAuthMiddleware\\Middleware\\JwtAuthenticationMiddleware::class',
-            'middlewarePos'  => 'after-routing',
+            'middlewarePos'  => 'before-dispatch',
         ],
         // === Database Layer ===
         'swift-db' => [
             'question'       => 'Install methorz/swift-db? (high-performance MySQL layer with Laravel-style query builder)',
             'packages'       => [
-                'methorz/swift-db' => '^1.3',
+                'methorz/swift-db' => '^2.0',
             ],
             'config'         => 'database.local.php.dist',
             'devOnly'        => false,
@@ -502,9 +506,10 @@ class OptionalPackages
     private function registerMiddleware(): void
     {
         $middlewareToAdd = [
-            'first'         => [],
-            'early'         => [],
-            'after-routing' => [],
+            'first'           => [],
+            'early'           => [],
+            'after-routing'   => [],
+            'before-dispatch' => [],
         ];
 
         foreach ($this->selectedPackages as $groupName) {
@@ -580,9 +585,34 @@ class OptionalPackages
             }
         }
 
+        // Add "before-dispatch" middleware (after routing and the implicit HEAD/OPTIONS middleware,
+        // immediately before DispatchMiddleware). Authentication belongs here; a missing marker is an
+        // error so that it is never silently left out of the pipeline.
+        if (! empty($middlewareToAdd['before-dispatch'])) {
+            $marker = "    \$app->pipe(DispatchMiddleware::class);\n";
+            $position = strpos($content, $marker);
+            if ($position === false) {
+                throw new RuntimeException(sprintf(
+                    'Cannot register middleware: "%s" not found in %s',
+                    trim($marker),
+                    $pipelineFile,
+                ));
+            }
+
+            $middlewareCode = '';
+            foreach ($middlewareToAdd['before-dispatch'] as $mw) {
+                $middlewareCode .= "    // {$mw['comment']}\n";
+                $middlewareCode .= "    \$app->pipe({$mw['class']});\n\n";
+            }
+            $content = substr_replace($content, $middlewareCode . $marker, $position, strlen($marker));
+        }
+
         file_put_contents($pipelineFile, $content);
 
-        $totalMiddleware = count($middlewareToAdd['first']) + count($middlewareToAdd['early']) + count($middlewareToAdd['after-routing']);
+        $totalMiddleware = count($middlewareToAdd['first'])
+            + count($middlewareToAdd['early'])
+            + count($middlewareToAdd['after-routing'])
+            + count($middlewareToAdd['before-dispatch']);
         $this->io->write(sprintf('  Registered <info>%d</info> middleware', $totalMiddleware));
     }
 

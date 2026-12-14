@@ -1,19 +1,35 @@
+# Production stack. Configuration comes from .env.prod (template: .env.prod.example), never
+# from the development .env written by setup.sh:
+#   docker compose --env-file .env.prod -f docker-compose.prod.yml up -d
+# Required values have no defaults: compose refuses to start while one is missing.
 services:
-  # Percona MySQL 8.0 Database - Production
+  # Percona Server 8.4 LTS Database - Production
+  #
+  # UPGRADING AN EXISTING 8.0 DATA VOLUME: do this BEFORE starting the 8.4 image.
+  # The upgrade cannot be reverted, so back up first. Users created on 8.0 use
+  # mysql_native_password, which 8.4 does not load: they could no longer log in (the
+  # healthcheck still reports healthy). While 8.0 is running, execute as root, with
+  # your user names and passwords:
+  #   ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY '...';
+  #   ALTER USER 'root'@'%' IDENTIFIED WITH caching_sha2_password BY '...';
+  #   ALTER USER '<DB_USER>'@'%' IDENTIFIED WITH caching_sha2_password BY '...';
+  # Already on 8.4: add --mysql-native-password=ON to command, run the statements,
+  # then remove the flag again.
   database:
-    image: percona:8.0
+    image: percona/percona-server:8.4
     environment:
-      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD}
-      MYSQL_DATABASE: ${DB_NAME}
-      MYSQL_USER: ${DB_USER}
-      MYSQL_PASSWORD: ${DB_PASSWORD}
+      MYSQL_ROOT_PASSWORD: ${DB_ROOT_PASSWORD:?DB_ROOT_PASSWORD is not set, set it in .env.prod and run docker compose --env-file .env.prod -f docker-compose.prod.yml}
+      MYSQL_DATABASE: ${DB_NAME:?DB_NAME is not set, set it in .env.prod and run docker compose --env-file .env.prod -f docker-compose.prod.yml}
+      MYSQL_USER: ${DB_USER:?DB_USER is not set, set it in .env.prod and run docker compose --env-file .env.prod -f docker-compose.prod.yml}
+      MYSQL_PASSWORD: ${DB_PASSWORD:?DB_PASSWORD is not set, set it in .env.prod and run docker compose --env-file .env.prod -f docker-compose.prod.yml}
     volumes:
       - db_data_prod:/var/lib/mysql
       - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
     networks:
       - app-network-prod
     healthcheck:
-      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-p${DB_ROOT_PASSWORD}"]
+      # Reads the password from the container environment, not from the command line
+      test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h localhost -u root"]
       interval: 30s
       timeout: 10s
       retries: 3
@@ -21,10 +37,9 @@ services:
     restart: always
     # Production-specific MySQL configuration
     command:
-      - --default-authentication-plugin=mysql_native_password
       - --max_connections=200
       - --innodb_buffer_pool_size=512M
-      - --innodb_log_file_size=128M
+      - --innodb_redo_log_capacity=256M
       - --slow_query_log=1
       - --long_query_time=2
 
@@ -40,13 +55,23 @@ services:
       # Database Connection
       - DB_HOST=database
       - DB_PORT=3306
-      - DB_NAME=${DB_NAME}
-      - DB_USER=${DB_USER}
-      - DB_PASSWORD=${DB_PASSWORD}
+      - DB_NAME=${DB_NAME:?DB_NAME is not set, set it in .env.prod and run docker compose --env-file .env.prod -f docker-compose.prod.yml}
+      - DB_USER=${DB_USER:?DB_USER is not set, set it in .env.prod and run docker compose --env-file .env.prod -f docker-compose.prod.yml}
+      - DB_PASSWORD=${DB_PASSWORD:?DB_PASSWORD is not set, set it in .env.prod and run docker compose --env-file .env.prod -f docker-compose.prod.yml}
 
-      # Application
+      # Application. DEPLOY_ENV exists only in .env.prod: without --env-file .env.prod compose
+      # would read the development .env, so it stops here instead.
+      - DEPLOY_ENV=${DEPLOY_ENV:?DEPLOY_ENV is not set, run docker compose --env-file .env.prod -f docker-compose.prod.yml (never the development .env)}
       - APP_ENV=production
       - APP_DEBUG=false
+
+      # JWT (methorz/jwt-auth-middleware): JWT_SECRET for HS256 or JWT_PUBLIC_KEY_PATH for RS256
+      - JWT_SECRET=${JWT_SECRET:-}
+      - JWT_ALGORITHM=${JWT_ALGORITHM:-HS256}
+      - JWT_PUBLIC_KEY_PATH=${JWT_PUBLIC_KEY_PATH:-}
+
+      # CORS (mezzio/mezzio-cors): comma-separated list of allowed origins, empty = none
+      - CORS_ALLOWED_ORIGINS=${CORS_ALLOWED_ORIGINS:-}
     depends_on:
       database:
         condition: service_healthy

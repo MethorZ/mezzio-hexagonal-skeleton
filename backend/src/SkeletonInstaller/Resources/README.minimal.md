@@ -398,14 +398,14 @@ DB_HOST=database
 DB_PORT=3306
 DB_NAME=app
 DB_USER=app
-DB_PASSWORD=secret
+DB_PASSWORD=
 
 # Logging
 LOG_LEVEL=INFO
 LOG_PATH=data/logs/application.log
 
-# JWT Auth (if jwt-auth-middleware installed)
-JWT_SECRET=your-secret-key-here
+# JWT Auth (if jwt-auth-middleware installed); HS256 needs at least 32 bytes
+JWT_SECRET=
 ```
 
 ### Database Configuration
@@ -419,8 +419,8 @@ return [
         'connections' => [
             'default' => [
                 'dsn'      => 'mysql:host=database;dbname=app_db;charset=utf8mb4',
-                'username' => 'app_user',
-                'password' => 'app_password',
+                'username' => $_ENV['DB_USER'] ?? 'app_user',
+                'password' => $_ENV['DB_PASSWORD'] ?? '', // never commit a password here
                 'options'  => [
                     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,

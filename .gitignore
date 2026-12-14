@@ -1,5 +1,6 @@
 # Environment files
 .env
+.env.prod
 .env.local
 .env.*.local
 
@@ -59,3 +60,4 @@ Thumbs.db
 /backend/tests/Acceptance.suite.yml
 /backend/tests/Functional.suite.yml
 /backend/tests/Unit.suite.yml
+dev-local/

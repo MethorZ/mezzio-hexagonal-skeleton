@@ -13,14 +13,20 @@ echo -e "${BLUE}🏗️  Building Production Image${NC}"
 echo "=========================================="
 echo ""
 
+# Production configuration lives in .env.prod, never in the development .env
+if [ ! -f .env.prod ]; then
+    echo -e "${YELLOW}.env.prod not found: copy .env.prod.example to .env.prod and set its values${NC}"
+    exit 1
+fi
+
 # Build production image
 echo -e "${BLUE}📦 Building production Docker image...${NC}"
-docker-compose -f docker-compose.prod.yml build
+docker-compose --env-file .env.prod -f docker-compose.prod.yml build
 
 echo ""
 echo -e "${GREEN}✅ Production image built successfully${NC}"
 echo ""
 echo "To start production environment:"
-echo "  docker-compose -f docker-compose.prod.yml up -d"
+echo "  docker-compose --env-file .env.prod -f docker-compose.prod.yml up -d"
 echo ""
 

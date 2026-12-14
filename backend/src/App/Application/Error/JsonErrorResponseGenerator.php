@@ -4,6 +4,7 @@ declare(strict_types=1);
 
 namespace App\Application\Error;
 
+use InvalidArgumentException;
 use Psr\Http\Message\ResponseInterface;
 use Psr\Http\Message\ServerRequestInterface;
 use Throwable;
@@ -24,7 +25,11 @@ use const JSON_UNESCAPED_SLASHES;
  *
  * Renders uncaught exceptions for Mezzio's ErrorHandler as JSON.
  *
- * - Exceptions exposing getStatusCode() with a 4xx/5xx value keep that status;
+ * - The configured status map (`error_handler.status_map`, exception class => 4xx/5xx status)
+ *   wins; it matches subclasses too and the first matching entry is used. It gives exceptions
+ *   from libraries a status, for example 401 for methorz/jwt-auth-middleware without
+ *   methorz/http-problem-details.
+ * - Otherwise exceptions exposing getStatusCode() with a 4xx/5xx value keep that status;
  *   everything else becomes 500.
  * - Client errors (4xx) show the exception message.
  * - Server errors (5xx) are written to the PHP error log and only show details when `debug` is enabled.
@@ -34,9 +39,23 @@ use const JSON_UNESCAPED_SLASHES;
  */
 final readonly class JsonErrorResponseGenerator
 {
+    /**
+     * @param array<class-string<Throwable>, int> $statusMap exception class => status (400-599), first match wins
+     */
     public function __construct(
         private bool $debug,
+        private array $statusMap = [],
     ) {
+        foreach ($statusMap as $class => $status) {
+            // Never let a configuration error turn an exception into a success or redirect response
+            if ($status < 400 || $status > 599) {
+                throw new InvalidArgumentException(sprintf(
+                    'error_handler.status_map: status for "%s" must be between 400 and 599, got %d',
+                    $class,
+                    $status,
+                ));
+            }
+        }
     }
 
     public function __invoke(
@@ -84,6 +103,12 @@ final readonly class JsonErrorResponseGenerator
 
     private function resolveStatusCode(Throwable $exception): int
     {
+        foreach ($this->statusMap as $class => $status) {
+            if ($exception instanceof $class) {
+                return $status;
+            }
+        }
+
         if (! method_exists($exception, 'getStatusCode')) {
             return 500;
         }

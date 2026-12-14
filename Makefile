@@ -44,7 +44,7 @@ shell: ## Open bash shell in backend container
 	@docker-compose exec backend bash
 
 db-shell: ## Open MySQL shell in database container
-	@docker-compose exec database mysql -u $${DB_USER:-app_user} -p$${DB_PASSWORD:-app_password} $${DB_NAME:-app_db}
+	@docker-compose exec database sh -c 'MYSQL_PWD="$$MYSQL_PASSWORD" exec mysql -u "$$MYSQL_USER" "$$MYSQL_DATABASE"'
 
 test: ## Run all tests and quality checks
 	@./scripts/test.sh
@@ -83,12 +83,14 @@ clean: ## Clean up containers, volumes, and cache
 	@rm -rf backend/data/cache/*
 	@echo "$(GREEN)Cleanup complete$(NC)"
 
-deploy-prod: ## Deploy production environment
+deploy-prod: ## Deploy production environment (configuration from .env.prod)
+	@test -f .env.prod || { echo "$(YELLOW).env.prod not found: copy .env.prod.example and set its values$(NC)"; exit 1; }
 	@echo "$(BLUE)Deploying production environment...$(NC)"
-	@docker-compose -f docker-compose.prod.yml up -d
+	@docker-compose --env-file .env.prod -f docker-compose.prod.yml up -d
 	@echo "$(GREEN)Production environment deployed$(NC)"
 
 stop-prod: ## Stop production environment
 	@echo "$(BLUE)Stopping production containers...$(NC)"
-	@docker-compose -f docker-compose.prod.yml down
+	@test -f .env.prod || { echo "$(YELLOW).env.prod not found: copy .env.prod.example and set its values$(NC)"; exit 1; }
+	@docker-compose --env-file .env.prod -f docker-compose.prod.yml down
 	@echo "$(GREEN)Production containers stopped$(NC)"

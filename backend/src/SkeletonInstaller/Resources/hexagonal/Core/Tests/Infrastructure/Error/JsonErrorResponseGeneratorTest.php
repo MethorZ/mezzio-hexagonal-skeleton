@@ -5,8 +5,11 @@ declare(strict_types=1);
 namespace Core\Tests\Infrastructure\Error;
 
 use Core\Infrastructure\Error\JsonErrorResponseGenerator;
+use DomainException;
+use InvalidArgumentException;
 use Laminas\Diactoros\Response;
 use Laminas\Diactoros\ServerRequest;
+use LogicException;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use Throwable;
@@ -80,6 +83,47 @@ final class JsonErrorResponseGeneratorTest extends TestCase
         $body = $this->generate(new JsonErrorResponseGenerator(false), $exception, 500);
 
         $this->assertSame(500, $body['status']);
+    }
+
+    public function testUsesTheConfiguredStatusForExceptionsWithoutStatusCode(): void
+    {
+        $generator = new JsonErrorResponseGenerator(false, [LogicException::class => 401]);
+
+        $body = $this->generate($generator, new LogicException('No JWT token found'), 401);
+
+        $this->assertSame(['status' => 401, 'error' => 'Unauthorized', 'message' => 'No JWT token found'], $body);
+    }
+
+    public function testStatusMapMatchesSubclassesAndTheFirstMatchingEntryWins(): void
+    {
+        $generator = new JsonErrorResponseGenerator(false, [
+            DomainException::class => 403,
+            LogicException::class  => 401,
+        ]);
+
+        $this->generate($generator, new DomainException('Insufficient scope'), 403);
+        $this->generate($generator, new InvalidArgumentException('Invalid token'), 401);
+        $this->generate($generator, new RuntimeException('Unmapped'), 500);
+    }
+
+    public function testStatusMapTakesPrecedenceOverGetStatusCode(): void
+    {
+        $exception = new class ('Mapped') extends RuntimeException {
+            public function getStatusCode(): int
+            {
+                return 404;
+            }
+        };
+
+        $this->generate(new JsonErrorResponseGenerator(false, [RuntimeException::class => 409]), $exception, 409);
+    }
+
+    public function testRejectsStatusMapEntriesOutsideTheErrorRange(): void
+    {
+        $this->expectException(InvalidArgumentException::class);
+        $this->expectExceptionMessage('"LogicException"');
+
+        new JsonErrorResponseGenerator(false, [LogicException::class => 200]);
     }
 
     /**

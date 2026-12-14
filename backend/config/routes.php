@@ -21,6 +21,8 @@ use Psr\Container\ContainerInterface;
  *   - path: URL path with optional {param} placeholders
  *   - middleware: Handler class name
  *   - allowed_methods: Array of HTTP methods (use RequestMethodInterface constants)
+ *   - options: Route options (optional), e.g. ['auth' => ['required' => true]] for
+ *     methorz/jwt-auth-middleware
  *
  * Global routes can still be added manually below if needed.
  */
@@ -40,7 +42,13 @@ return static function (Application $app, MiddlewareFactory $factory, ContainerI
             continue;
         }
 
-        $app->route($path, $middleware, $methods, $name);
+        $options = $route['options'] ?? [];
+        if (! is_array($options)) {
+            throw new \InvalidArgumentException(sprintf('Route "%s": "options" must be an array', $name ?? $path));
+        }
+
+        // Options carry per-route settings such as authentication; dropping them would leave routes unprotected
+        $app->route($path, $middleware, $methods, $name)->setOptions($options);
     }
 
     // Global routes can be added here manually if needed

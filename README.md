@@ -2,8 +2,8 @@
 
 > Mezzio skeleton with architecture choice: **Minimal** or **Hexagonal (DDD)**. Modern PHP 8.5.13+ development with optional packages.
 
-[![PHP Version](https://img.shields.io/badge/php-~8.5.13-blue)](https://www.php.net/)
-[![Mezzio](https://img.shields.io/badge/mezzio-%5E3.28-purple)](https://docs.mezzio.dev/)
+[![PHP Version](https://img.shields.io/badge/php-~8.5.13%20%7C%7C%20~8.6.0-blue)](https://www.php.net/)
+[![Mezzio](https://img.shields.io/badge/mezzio-%5E3.29-purple)](https://docs.mezzio.dev/)
 [![Docker](https://img.shields.io/badge/docker-ready-brightgreen)](https://www.docker.com/)
 [![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
 
@@ -239,6 +239,14 @@ Configuration is aggregated in `backend/config/config.php`:
 - `config/autoload/local.php` - Local overrides (not committed, copy from `local.php.dist`)
 - `config/development.config.php` - Development mode (`composer development-enable`), enables `debug` and disables the config cache
 
+### Secrets and Security Settings
+
+- **Development**: `setup.sh` writes `.env` with generated database passwords and a generated `JWT_SECRET`, unique per project. `docker-compose.yml` has no default passwords and refuses to start without them. The database reads its passwords only when its volume is created: if you change them later, recreate the volume (`make clean`) or change them in MySQL too. `.env` files from older versions with `root` / `app_password` trigger a warning in `setup.sh`.
+- **Production**: `docker-compose.prod.yml` reads `.env.prod`, never the development `.env`. Copy `.env.prod.example` to `.env.prod` (git-ignored), set every value, then run `make deploy-prod` or `docker compose --env-file .env.prod -f docker-compose.prod.yml up -d`. Missing database values stop compose with an error, and so does a missing `DEPLOY_ENV` (set only in `.env.prod`), which catches a run without `--env-file .env.prod`.
+- **Error details**: the production image sets `APP_ENV=production`. The last-resort error output of `public/index.php` shows the exception message, file and trace only when `APP_ENV=development`.
+- **CORS** (`mezzio/mezzio-cors`): `CORS_ALLOWED_ORIGINS` is an explicit comma-separated list (e.g. `https://app.example.com`). Unset or empty allows no cross-origin access. Credentials are allowed only when every entry is an exact origin: mezzio-cors matches entries as `fnmatch()` patterns, so `*` or any entry containing `*`, `?`, `[` or `\` turns credentials off. CORS and `OPTIONS` preflights are handled only by the application; do not add CORS headers in Nginx.
+- **Authentication** (hexagonal example): `POST`, `PUT` and `DELETE /articles` set the route option `'auth' => ['required' => true]`. `methorz/jwt-auth-middleware` enforces it (it accepts only the keys `required` and `scopes`) and needs `JWT_SECRET` (HS256) or `JWT_PUBLIC_KEY_PATH` (RS256). Without the middleware these routes are **not** protected: install it or add your own authentication. Authentication failures answer 401 (403 for missing scopes), with or without `methorz/http-problem-details`: `jwt-auth.global.php` maps the JWT exceptions in `error_handler.status_map` (class or parent class => status 400-599, first match wins) for the skeleton's JSON error handler and in `problem_details.exception_map` for problem details. The installer pipes the middleware in `backend/config/pipeline.php` after `RouteMiddleware` and the implicit HEAD/OPTIONS middleware, immediately before `DispatchMiddleware`; keep it there if you edit the pipeline, or `HEAD` requests to protected `GET` routes skip the token check.
+
 ## Quality Tools
 
 All quality tools are pre-configured and ready to use:
@@ -259,7 +267,7 @@ This runs: code style check → static analysis → unit tests (all inside Docke
 ## Docker Services
 
 - **Backend**: PHP 8.5-FPM + Nginx (Port 8081)
-- **Database**: MySQL 8.0 (Port 33060) - optional
+- **Database**: MySQL 8.4 LTS (Port 33060, reachable from this machine only) - optional
 
 ### Container Naming
 
@@ -275,6 +283,32 @@ Each project needs unique ports if running multiple projects simultaneously. Edi
 BACKEND_PORT=8081  # Change to 8082, 8083, etc. for other projects
 DB_PORT=33060      # Change to 33061, 33062, etc. for other projects
 ```
+
+### Upgrading from MySQL 8.0
+
+MySQL 8.0 and Percona Server 8.0 reached end of life in April 2026. If you move an existing project to the 8.4 images, its data volume is upgraded in place on the first start and cannot be downgraded again, so back it up first:
+
+```bash
+docker compose exec -T database sh -c 'mysqldump -uroot -p"$MYSQL_ROOT_PASSWORD" --all-databases --single-transaction' > backup.sql
+```
+
+For the production stack, use `docker compose --env-file .env.prod -f docker-compose.prod.yml exec -T database ...`.
+
+**Development** (`docker-compose.yml`): change the image to `mysql:8.4` and start it. No further steps are needed for users with the default authentication plugin.
+
+**Production** (`docker-compose.prod.yml`): the old configuration set `--default-authentication-plugin=mysql_native_password`. That option no longer exists in 8.4 (the server does not start with it), and 8.4 does not load the plugin, so users created with it cannot log in, although the healthcheck still reports healthy.
+
+1. While 8.0 is still running, switch every such user (as root):
+
+   ```sql
+   ALTER USER 'root'@'localhost' IDENTIFIED WITH caching_sha2_password BY '<root password>';
+   ALTER USER 'root'@'%' IDENTIFIED WITH caching_sha2_password BY '<root password>';
+   ALTER USER '<DB_USER>'@'%' IDENTIFIED WITH caching_sha2_password BY '<DB_PASSWORD>';
+   ```
+
+2. Change the image to `percona/percona-server:8.4`, remove `--default-authentication-plugin`, and replace `--innodb_log_file_size=128M` with `--innodb_redo_log_capacity=256M`.
+
+If you already started 8.4 and logins fail, add `--mysql-native-password=ON` to `command`, run the statements above, then remove the flag again.
 
 ## License
 

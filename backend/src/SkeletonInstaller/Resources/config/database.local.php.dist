@@ -14,9 +14,15 @@ return [
     'database' => [
         'connections' => [
             'default' => [
-                'dsn' => 'mysql:host=database;dbname=app_db;charset=utf8mb4',
-                'username' => 'app_user',
-                'password' => 'app_password',
+                // Credentials come from the environment (setup.sh generates DB_PASSWORD into .env)
+                'dsn' => sprintf(
+                    'mysql:host=%s;port=%d;dbname=%s;charset=utf8mb4',
+                    $_ENV['DB_HOST'] ?? 'database',
+                    (int) ($_ENV['DB_PORT'] ?? 3306),
+                    $_ENV['DB_NAME'] ?? 'app_db',
+                ),
+                'username' => $_ENV['DB_USER'] ?? 'app_user',
+                'password' => $_ENV['DB_PASSWORD'] ?? '',
                 'options' => [
                     PDO::ATTR_ERRMODE => PDO::ERRMODE_EXCEPTION,
                     PDO::ATTR_DEFAULT_FETCH_MODE => PDO::FETCH_ASSOC,
