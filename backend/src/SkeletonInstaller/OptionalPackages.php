@@ -1165,6 +1165,7 @@ class OptionalPackages
         $this->removeRootComposerJson();
         $this->removeRootQualityConfigs();
         $this->removeSkeletonRepositoryFiles();
+        $this->pruneDependabotConfig();
 
         $this->io->write('  <info>✓</info> Installer removed');
 
@@ -1246,6 +1247,33 @@ class OptionalPackages
         if (is_dir($workflowDir) && scandir($workflowDir) === ['.', '..']) {
             rmdir($workflowDir);
         }
+    }
+
+    /**
+     * Limit .github/dependabot.yml to what the generated project contains
+     *
+     * The skeleton watches its root composer.json and its own GitHub workflows. Both are removed
+     * above, and Dependabot reports an error for a directory without a manifest.
+     */
+    private function pruneDependabotConfig(): void
+    {
+        $file = $this->projectRoot . '/.github/dependabot.yml';
+        $contents = file_exists($file) ? file_get_contents($file) : false;
+
+        if ($contents === false) {
+            return;
+        }
+
+        $pruned = str_replace("      - \"/\"\n", '', $contents);
+        $pruned = preg_replace('/^  - package-ecosystem: github-actions\n(?:    .*\n)*\n?/m', '', $pruned);
+
+        if ($pruned === null || file_put_contents($file, $pruned) === false) {
+            $this->io->write('  <warning>⚠</warning> Could not adjust .github/dependabot.yml');
+
+            return;
+        }
+
+        $this->io->write('  <info>✓</info> Limited .github/dependabot.yml to the generated project');
     }
 
     /**

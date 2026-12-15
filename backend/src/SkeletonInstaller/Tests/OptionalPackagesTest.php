@@ -96,7 +96,24 @@ final class OptionalPackagesTest extends TestCase
         self::assertFileDoesNotExist($this->projectRoot . '/.github/workflows/ci.yml');
         self::assertFileDoesNotExist($this->projectRoot . '/SECURITY.md');
         self::assertFileDoesNotExist($this->projectRoot . '/CONTRIBUTING.md');
+    }
+
+    public function testDependabotOnlyCoversWhatExistsInTheGeneratedProject(): void
+    {
+        $this->install('2');
+
         self::assertFileExists($this->projectRoot . '/.github/dependabot.yml');
+        $dependabot = file_get_contents($this->projectRoot . '/.github/dependabot.yml');
+        self::assertIsString($dependabot);
+
+        // The root composer.json and the skeleton's workflows are removed, backend/ and the Dockerfiles stay
+        self::assertStringContainsString('package-ecosystem: composer', $dependabot);
+        self::assertStringContainsString('"/backend"', $dependabot);
+        self::assertStringNotContainsString('- "/"', $dependabot);
+        self::assertStringNotContainsString('github-actions', $dependabot);
+        self::assertStringContainsString('package-ecosystem: docker', $dependabot);
+        self::assertStringContainsString('"/docker/backend"', $dependabot);
+        self::assertStringContainsString('"/docker/installer"', $dependabot);
     }
 
     public function testOpenApiAddsDocsScriptToBackendComposerJson(): void

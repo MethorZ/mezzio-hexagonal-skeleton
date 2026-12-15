@@ -7,6 +7,11 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.1] - 2026-12-15
+
+### Fixed
+- The installer limits `.github/dependabot.yml` of the generated project to what exists there: Composer for `/backend` only (the root `composer.json` is removed) and the Docker images. The GitHub Actions entry is dropped because the skeleton's workflows are removed. The skeleton repository keeps its own entries unchanged.
+
 ## [3.3.0] - 2026-12-15
 
 ### Added
