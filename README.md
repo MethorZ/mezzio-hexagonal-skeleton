@@ -5,7 +5,7 @@
 [![PHP Version](https://img.shields.io/badge/php-~8.5.13%20%7C%7C%20~8.6.0-blue)](https://www.php.net/)
 [![Mezzio](https://img.shields.io/badge/mezzio-%5E3.29-purple)](https://docs.mezzio.dev/)
 [![Docker](https://img.shields.io/badge/docker-ready-brightgreen)](https://www.docker.com/)
-[![License](https://img.shields.io/badge/license-MIT-blue.svg)](LICENSE.md)
+[![License](https://img.shields.io/badge/license-BSD--3--Clause-blue.svg)](LICENSE.md)
 
 ## Overview
 
@@ -313,7 +313,7 @@ If you already started 8.4 and logins fail, add `--mysql-native-password=ON` to 
 
 ## License
 
-MIT License - see [LICENSE.md](LICENSE.md)
+BSD 3-Clause License - see [LICENSE.md](LICENSE.md)
 
 ---
 

@@ -2,7 +2,7 @@
     "name": "methorz/mezzio-hexagonal-skeleton",
     "description": "Mezzio skeleton with architecture choice: minimal or hexagonal (DDD). Includes optional packages for modern PHP 8.5.13+ REST API development.",
     "type": "project",
-    "license": "MIT",
+    "license": "BSD-3-Clause",
     "config": {
         "sort-packages": true,
         "allow-plugins": {
