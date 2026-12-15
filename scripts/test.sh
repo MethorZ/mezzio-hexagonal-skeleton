@@ -3,6 +3,9 @@
 
 set -e
 
+source "$(dirname "${BASH_SOURCE[0]}")/compose.sh"
+require_docker_compose || exit 1
+
 # Colors for output
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -15,7 +18,7 @@ echo "=========================================="
 echo ""
 
 # Check if backend container is running
-if ! docker-compose ps backend | grep -q "Up"; then
+if ! "${DOCKER_COMPOSE[@]}" ps backend | grep -q "Up"; then
     echo -e "${RED}❌ Backend container is not running${NC}"
     echo "Start the development environment first: ./scripts/dev.sh"
     exit 1
@@ -23,7 +26,7 @@ fi
 
 # Function to run command in backend container
 run_in_backend() {
-    docker-compose exec -T backend "$@"
+    "${DOCKER_COMPOSE[@]}" exec -T backend "$@"
 }
 
 # Code Style Check
@@ -32,7 +35,7 @@ if run_in_backend composer cs-check; then
     echo -e "${GREEN}✅ Code style check passed${NC}"
 else
     echo -e "${RED}❌ Code style check failed${NC}"
-    echo "Run 'docker-compose exec backend composer cs-fix' to auto-fix issues"
+    echo "Run '${DOCKER_COMPOSE[*]} exec backend composer cs-fix' to auto-fix issues"
     exit 1
 fi
 echo ""

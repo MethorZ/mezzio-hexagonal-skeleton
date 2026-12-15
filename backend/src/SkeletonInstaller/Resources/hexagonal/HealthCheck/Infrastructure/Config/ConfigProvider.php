@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace HealthCheck\Application\Config;
+namespace HealthCheck\Infrastructure\Config;
 
 use Fig\Http\Message\RequestMethodInterface;
 use HealthCheck\Infrastructure\Handler\HealthCheckHandler;

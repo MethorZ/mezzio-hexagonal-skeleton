@@ -5,6 +5,9 @@
 
 set -e
 
+source "$(dirname "${BASH_SOURCE[0]}")/compose.sh"
+require_docker_compose || exit 1
+
 # Colors for output
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -46,11 +49,11 @@ fi
 
 # Stop any running containers
 echo -e "${BLUE}Stopping any existing containers...${NC}"
-docker-compose down
+"${DOCKER_COMPOSE[@]}" down
 
 # Start containers
 echo -e "${BLUE}Starting Docker containers...${NC}"
-docker-compose up -d
+"${DOCKER_COMPOSE[@]}" up -d
 
 # Wait for backend to be ready
 echo -e "${YELLOW}Waiting for backend to be ready...${NC}"
@@ -66,9 +69,9 @@ echo "   Application:   http://localhost:8081"
 echo "   Health Check:  http://localhost:8081/health"
 echo ""
 echo -e "${BLUE}Useful Commands:${NC}"
-echo "   View logs:         docker-compose logs -f"
-echo "   Stop containers:   docker-compose down"
+echo "   View logs:         ${DOCKER_COMPOSE[*]} logs -f"
+echo "   Stop containers:   ${DOCKER_COMPOSE[*]} down"
 echo "   Run tests:         ./scripts/test.sh"
-echo "   Backend shell:     docker-compose exec backend bash"
+echo "   Backend shell:     ${DOCKER_COMPOSE[*]} exec backend bash"
 echo ""
 echo "=========================================="

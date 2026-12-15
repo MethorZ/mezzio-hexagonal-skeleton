@@ -30,8 +30,7 @@ This project uses **Hexagonal Architecture** (also known as Ports & Adapters) to
 ├── Application/        # Use cases and application services
 │   ├── Service/        # Application services (orchestrate domain logic)
 │   ├── Request/        # Request DTOs (inbound data)
-│   ├── Response/       # Response DTOs (outbound data)
-│   └── Config/         # DI configuration
+│   └── Response/       # Response DTOs (outbound data)
 ├── Domain/             # Business logic (framework-independent)
 │   ├── Entity/         # Domain entities and aggregates
 │   ├── ValueObject/    # Value objects
@@ -39,6 +38,7 @@ This project uses **Hexagonal Architecture** (also known as Ports & Adapters) to
 │   ├── Port/           # Outbound port interfaces
 │   └── Exception/      # Domain exceptions
 ├── Infrastructure/     # Adapters for external concerns
+│   ├── Config/         # DI and routing configuration (ConfigProvider)
 │   ├── Handler/        # HTTP handlers (inbound adapters)
 │   └── Repository/     # Database repositories (outbound adapters)
 └── Tests/              # Unit and integration tests
@@ -69,11 +69,11 @@ project/
 │   │   │   │   │   └── HealthCheckService.php
 │   │   │   │   ├── Request/
 │   │   │   │   │   └── HealthCheckRequest.php
-│   │   │   │   ├── Response/
-│   │   │   │   │   └── HealthCheckResponse.php
-│   │   │   │   └── Config/
-│   │   │   │       └── ConfigProvider.php
+│   │   │   │   └── Response/
+│   │   │   │       └── HealthCheckResponse.php
 │   │   │   └── Infrastructure/
+│   │   │       ├── Config/
+│   │   │       │   └── ConfigProvider.php
 │   │   │       └── Handler/
 │   │   │           └── HealthCheckHandler.php
 │   │   └── Article/                    # Full CRUD example module
@@ -84,11 +84,9 @@ project/
 │   │       │   │   ├── CreateArticleRequest.php
 │   │       │   │   ├── UpdateArticleRequest.php
 │   │       │   │   └── GetArticleRequest.php
-│   │       │   ├── Response/
-│   │       │   │   ├── ArticleResponse.php
-│   │       │   │   └── ArticleListResponse.php
-│   │       │   └── Config/
-│   │       │       └── ConfigProvider.php
+│   │       │   └── Response/
+│   │       │       ├── ArticleResponse.php
+│   │       │       └── ArticleListResponse.php
 │   │       ├── Domain/
 │   │       │   ├── Entity/
 │   │       │   │   └── Article.php
@@ -105,6 +103,8 @@ project/
 │   │       │       ├── ArticleNotFoundException.php
 │   │       │       └── InvalidArticleException.php
 │   │       └── Infrastructure/
+│   │           ├── Config/
+│   │           │   └── ConfigProvider.php
 │   │           ├── Handler/
 │   │           │   ├── CreateArticleHandler.php
 │   │           │   ├── GetArticleHandler.php
@@ -199,7 +199,6 @@ final class Article
 - **Services**: Application services that implement use cases
 - **Request DTOs**: Input data structures
 - **Response DTOs**: Output data structures
-- **Config**: Dependency injection and routing configuration
 
 **Example Service**:
 ```php
@@ -248,6 +247,7 @@ final readonly class ArticleService
 - **Handlers**: HTTP request handlers (inbound adapters)
 - **Repositories**: Database implementations (outbound adapters)
 - **External Service Clients**: API clients, message queues, etc.
+- **Config**: `ConfigProvider` wiring ports to adapters (DI and routing); it lives here so Application never imports Infrastructure
 
 **Example Repository**:
 ```php
@@ -556,8 +556,7 @@ src/{Module}/
 ├── Application/
 │   ├── Service/
 │   ├── Request/
-│   ├── Response/
-│   └── Config/
+│   └── Response/
 ├── Domain/
 │   ├── Entity/
 │   ├── ValueObject/
@@ -565,6 +564,7 @@ src/{Module}/
 │   ├── Port/
 │   └── Exception/
 └── Infrastructure/
+    ├── Config/
     ├── Handler/
     └── Repository/
 ```
@@ -588,7 +588,7 @@ Add ConfigProvider to `config/config.php`:
 ```php
 return new ConfigAggregator([
     // ... existing providers
-    YourModule\Application\Config\ConfigProvider::class,
+    YourModule\Infrastructure\Config\ConfigProvider::class,
     // ...
 ], $cacheConfig['config_cache_path']);
 ```
@@ -675,7 +675,7 @@ By default, articles are stored in `backend/data/articles.json` by `FileArticleR
 `DbArticleRepository` is only generated when `methorz/swift-db` was selected during installation.
 Use it instead of `FileArticleRepository`:
 
-1. Update `Article/Application/Config/ConfigProvider.php`:
+1. Update `Article/Infrastructure/Config/ConfigProvider.php`:
 ```php
 'aliases' => [
     ArticleRepositoryInterface::class => DbArticleRepository::class,

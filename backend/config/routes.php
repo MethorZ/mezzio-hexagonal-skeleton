@@ -14,7 +14,7 @@ use Psr\Container\ContainerInterface;
  *
  * Module routes are registered via the 'routes' key in ConfigProvider:
  * - Minimal: App\Application\Config\ConfigProvider
- * - Hexagonal: HealthCheck\Application\Config\ConfigProvider, Article\Application\Config\ConfigProvider
+ * - Hexagonal: HealthCheck\Infrastructure\Config\ConfigProvider, Article\Infrastructure\Config\ConfigProvider
  *
  * Each module defines routes with:
  *   - name: Route identifier

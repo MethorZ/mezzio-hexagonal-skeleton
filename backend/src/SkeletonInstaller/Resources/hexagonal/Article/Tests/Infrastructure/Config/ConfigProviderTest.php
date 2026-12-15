@@ -2,9 +2,9 @@
 
 declare(strict_types=1);
 
-namespace Article\Tests\Application\Config;
+namespace Article\Tests\Infrastructure\Config;
 
-use Article\Application\Config\ConfigProvider;
+use Article\Infrastructure\Config\ConfigProvider;
 use PHPUnit\Framework\Attributes\DataProvider;
 use PHPUnit\Framework\TestCase;
 

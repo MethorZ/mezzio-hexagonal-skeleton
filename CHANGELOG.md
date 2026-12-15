@@ -7,6 +7,37 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [3.3.0] - 2026-12-15
+
+### Added
+- `.github/workflows/ci.yml`: tests on PHP 8.5.13 and 8.6.0, PHPStan and PHPCS, `composer validate --strict` (root and `backend/`), `docker compose config` for both compose files, and `composer audit`. Actions are pinned to commit SHAs, Composer to 2.11.4, and the workflow token is read-only.
+- `SECURITY.md` (reports through GitHub private vulnerability reporting) and `CONTRIBUTING.md`.
+- Installer tests (`backend/src/SkeletonInstaller/Tests/`) for the minimal and the hexagonal architecture.
+- `scripts/compose.sh`: detects Docker Compose once (the `docker compose` plugin, otherwise `docker-compose`).
+- The production backend has a healthcheck on `/health`.
+
+### Changed
+- The installer requires the current MethorZ releases: `methorz/http-dto` `^4.1`, `methorz/http-problem-details` `^1.3`, `methorz/http-request-logger` `^1.4`, `methorz/http-cache-middleware` `^2.0`, `methorz/openapi-generator` `^2.0`, `methorz/jwt-auth-middleware` `^1.4` and `methorz/swift-db` `^3.0` (suggested by `composer.json`). The new majors have breaking changes: see the `UPGRADE.md` or `CHANGELOG.md` of each package.
+- **Hexagonal modules:** the `ConfigProvider` of `HealthCheck` and `Article` moved from `Application\Config` to `Infrastructure\Config`, so that Application no longer imports Infrastructure (the dependency rule of the hexagonal architecture guide). Existing projects: move the class and update `config/config.php`.
+- `setup.sh`, the Makefile and `scripts/*.sh` use the detected Compose command instead of always calling `docker-compose`, which Compose v2-only installations do not provide.
+- The installer reads and writes `backend/composer.json` only. The root `composer.json` is removed with the installer, so changes written there were lost.
+- The installer removes the skeleton's `.github/workflows/ci.yml`, `SECURITY.md` and `CONTRIBUTING.md` from the new project.
+- PHPStan analyses the installer as well (only its templates in `Resources/` stay excluded); the Composer-specific entry point is in `SkeletonInstaller\Composer\ScriptHandler`.
+- Production image: nginx listens on port 8080 inside the container; `docker-compose.prod.yml` maps `BACKEND_PORT` to it. `backend/data` is a named volume (`backend_data_prod`), `data/cache` a tmpfs that starts empty with every container.
+- Supervisord logs to the container output instead of `/var/log/supervisor`.
+
+### Security
+- The production image no longer contains Composer: dependencies are installed in a separate build stage.
+- The production container runs as `www-data` (supervisord, PHP-FPM and nginx) with a read-only root filesystem, `cap_drop: ALL` and `no-new-privileges`. The application code belongs to root and cannot be changed at runtime; only `data/`, `/tmp` and the log directories are writable. The database service also drops all capabilities and sets `no-new-privileges`.
+- PHP-FPM in the production image listens on `127.0.0.1:9000` instead of all interfaces.
+- The Content-Security-Policy no longer allows `'unsafe-inline'` scripts and styles; the API serves JSON only.
+
+### Fixed
+- The installer did not save the project name, the `composer docs` script or the `@docs` step of `composer check` (OpenAPI generator): it changed them in memory only. The project name also fell back to `app/unnamed`, because the project directory was taken from a relative path.
+- `php bin/console app:health-check`, shown after installing Symfony Console, failed with "command not defined": `bin/console` now registers the example command (minimal architecture). The hexagonal architecture has no example command and no longer shows this hint.
+- The hexagonal installer summary named a `Base/` module that does not exist; shared code is in `Core/`.
+- `.env.example` uses the ports of `docker-compose.yml` and `setup.sh` (`BACKEND_PORT=8081`, `DB_PORT=33060`).
+
 ## [3.2.0] - 2026-12-14
 
 ### Added

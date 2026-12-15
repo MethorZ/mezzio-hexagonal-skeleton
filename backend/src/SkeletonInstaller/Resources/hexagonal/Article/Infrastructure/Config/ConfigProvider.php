@@ -2,7 +2,7 @@
 
 declare(strict_types=1);
 
-namespace Article\Application\Config;
+namespace Article\Infrastructure\Config;
 
 use Article\Domain\Port\ArticleRepositoryInterface;
 use Article\Infrastructure\Handler\CreateArticleHandler;

@@ -56,7 +56,7 @@
         "squizlabs/php_codesniffer": "^4.0.4"
     },
     "suggest": {
-        "methorz/swift-db": "High-performance MySQL database layer with Laravel-style query builder (^2.0)"
+        "methorz/swift-db": "High-performance MySQL database layer with Laravel-style query builder (^3.0)"
     },
     "autoload": {
         "psr-4": {
@@ -74,7 +74,7 @@
             "./setup.sh"
         ],
         "setup-installer": [
-            "SkeletonInstaller\\OptionalPackages::install"
+            "SkeletonInstaller\\Composer\\ScriptHandler::install"
         ],
         "post-install-cmd": "@clear-config-cache",
         "post-update-cmd": "@clear-config-cache",

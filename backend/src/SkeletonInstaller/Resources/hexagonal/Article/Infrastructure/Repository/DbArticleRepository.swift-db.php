@@ -39,7 +39,7 @@ use UnexpectedValueException;
  * Note: Domain lookups use 'uuid' column, 'id' is internal database identifier.
  *
  * To use this repository:
- * 1. Update Article\Application\Config\ConfigProvider to alias this repository:
+ * 1. Update Article\Infrastructure\Config\ConfigProvider to alias this repository:
  *    ArticleRepositoryInterface::class => DbArticleRepository::class
  * 2. Run migrations to create the table
  */

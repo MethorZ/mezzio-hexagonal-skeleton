@@ -4,28 +4,40 @@ declare(strict_types=1);
 
 namespace SkeletonInstaller;
 
-use Composer\Composer;
-use Composer\Factory;
-use Composer\IO\IOInterface;
-use Composer\Json\JsonFile;
-use Composer\Script\Event;
 use RuntimeException;
+use stdClass;
 
+use function basename;
+use function chmod;
 use function copy;
+use function count;
 use function file_exists;
 use function file_get_contents;
 use function file_put_contents;
+use function in_array;
+use function is_array;
 use function is_dir;
+use function is_string;
+use function json_decode;
+use function json_encode;
 use function mkdir;
 use function preg_match;
+use function preg_replace;
 use function rmdir;
 use function scandir;
 use function sprintf;
+use function str_replace;
 use function strlen;
 use function strpos;
+use function strtolower;
 use function substr_replace;
 use function trim;
 use function unlink;
+
+use const JSON_PRETTY_PRINT;
+use const JSON_THROW_ON_ERROR;
+use const JSON_UNESCAPED_SLASHES;
+use const PHP_EOL;
 
 /**
  * Skeleton Installer - Interactive package selection during composer create-project
@@ -52,7 +64,6 @@ class OptionalPackages
                 'monolog/monolog' => '^3.13',
             ],
             'config'         => 'logging.global.php',
-            'devOnly'        => false,
             // LoggerInterface factory is registered by logging.global.php
             'configProvider' => null,
             'middleware'     => null,
@@ -63,7 +74,6 @@ class OptionalPackages
                 'symfony/validator' => '^7.4.23 || ^8.1.11',
             ],
             'config'         => 'validation.global.php',
-            'devOnly'        => false,
             'configProvider' => null, // Library - configured via config file
             'middleware'     => null,
         ],
@@ -73,7 +83,6 @@ class OptionalPackages
                 'symfony/cache' => '^7.4.23 || ^8.1.11',
             ],
             'config'         => 'caching.global.php',
-            'devOnly'        => false,
             'configProvider' => null, // Library - configured via config file
             'middleware'     => null,
         ],
@@ -83,7 +92,6 @@ class OptionalPackages
                 'symfony/console' => '^7.4.23 || ^8.1.11',
             ],
             'config'         => null,
-            'devOnly'        => false,
             'configProvider' => null, // Library - no auto-configuration needed
             'middleware'     => null,
         ],
@@ -91,10 +99,9 @@ class OptionalPackages
         'methorz-dto' => [
             'question'       => 'Install methorz/http-dto? (auto-map JSON requests to typed PHP objects, zero-config)',
             'packages'       => [
-                'methorz/http-dto' => '^4.0',
+                'methorz/http-dto' => '^4.1',
             ],
             'config'         => null,
-            'devOnly'        => false,
             'configProvider' => '\\MethorZ\\Dto\\Integration\\Mezzio\\ConfigProvider::class',
             'middleware'     => null, // No global middleware, uses DtoHandlerWrapper per route
             'middlewarePos'  => null,
@@ -102,10 +109,9 @@ class OptionalPackages
         'methorz-problem-details' => [
             'question'       => 'Install methorz/http-problem-details? (error handler middleware - RFC 7807 JSON responses)',
             'packages'       => [
-                'methorz/http-problem-details' => '^1.2',
+                'methorz/http-problem-details' => '^1.3',
             ],
             'config'         => null,
-            'devOnly'        => false,
             'configProvider' => '\\MethorZ\\ProblemDetails\\Integration\\Mezzio\\ConfigProvider::class',
             'middleware'     => '\\MethorZ\\ProblemDetails\\Middleware\\ErrorHandlerMiddleware::class',
             'middlewarePos'  => 'first', // should be first to catch all errors
@@ -113,10 +119,9 @@ class OptionalPackages
         'methorz-request-logger' => [
             'question'       => 'Install methorz/http-request-logger? (middleware to log all HTTP requests/responses)',
             'packages'       => [
-                'methorz/http-request-logger' => '^1.3',
+                'methorz/http-request-logger' => '^1.4',
             ],
             'config'         => null,
-            'devOnly'        => false,
             'configProvider' => '\\MethorZ\\RequestLogger\\Integration\\Mezzio\\ConfigProvider::class',
             'middleware'     => '\\MethorZ\\RequestLogger\\Middleware\\LoggingMiddleware::class',
             'middlewarePos'  => 'early', // early to log all requests
@@ -124,10 +129,9 @@ class OptionalPackages
         'methorz-cache' => [
             'question'       => 'Install methorz/http-cache-middleware? (HTTP caching with ETag/304 responses)',
             'packages'       => [
-                'methorz/http-cache-middleware' => '^1.2',
+                'methorz/http-cache-middleware' => '^2.0',
             ],
             'config'         => null,
-            'devOnly'        => false,
             'configProvider' => '\\MethorZ\\HttpCache\\Integration\\Mezzio\\ConfigProvider::class',
             'middleware'     => '\\MethorZ\\HttpCache\\Middleware\\CacheMiddleware::class',
             'middlewarePos'  => 'after-routing',
@@ -135,10 +139,9 @@ class OptionalPackages
         'methorz-openapi' => [
             'question'       => 'Install methorz/openapi-generator? (auto-generate OpenAPI/Swagger docs from code)',
             'packages'       => [
-                'methorz/openapi-generator' => '^1.2',
+                'methorz/openapi-generator' => '^2.0',
             ],
             'config'         => 'openapi.yaml',
-            'devOnly'        => false,
             'configProvider' => null, // CLI tool only, no ConfigProvider
             'middleware'     => null, // No middleware, just generates docs
         ],
@@ -149,17 +152,15 @@ class OptionalPackages
                 'mezzio/mezzio-cors' => '^1.16',
             ],
             'config'         => 'cors.global.php',
-            'devOnly'        => false,
             'configProvider' => '\\Mezzio\\Cors\\ConfigProvider::class',
             'middleware'     => null, // Already conditionally loaded in pipeline.php
         ],
         'jwt-auth' => [
             'question'       => 'Install methorz/jwt-auth-middleware? (JWT auth with HS256/RS256, zero-config)',
             'packages'       => [
-                'methorz/jwt-auth-middleware' => '^1.3',
+                'methorz/jwt-auth-middleware' => '^1.4',
             ],
             'config'         => 'jwt-auth.global.php',
-            'devOnly'        => false,
             'configProvider' => '\\MethorZ\\JwtAuthMiddleware\\ConfigProvider::class',
             // Middleware works without config (passthrough mode) - only validates routes with auth.required = true.
             // It needs the RouteResult and must run after the implicit HEAD/OPTIONS middleware: placed
@@ -171,10 +172,9 @@ class OptionalPackages
         'swift-db' => [
             'question'       => 'Install methorz/swift-db? (high-performance MySQL layer with Laravel-style query builder)',
             'packages'       => [
-                'methorz/swift-db' => '^2.0',
+                'methorz/swift-db' => '^3.0',
             ],
             'config'         => 'database.local.php.dist',
-            'devOnly'        => false,
             'configProvider' => '\\MethorZ\\SwiftDb\\ConfigProvider::class',
             'middleware'     => null,
         ],
@@ -184,47 +184,41 @@ class OptionalPackages
                 'doctrine/migrations' => '^3.9',
             ],
             'config'         => 'migrations.global.php',
-            'devOnly'        => false,
             'configProvider' => null, // Configured via config file, no auto-registration
             'middleware'     => null,
         ],
     ];
 
-    private IOInterface $io;
-    private string $projectRoot;
-
-    /** @var array<string, mixed> */
+    /**
+     * The generated project's composer.json (backend/composer.json): the installer changes this
+     * definition and writes it once at the end. The root composer.json is removed.
+     *
+     * @var array<string, mixed>
+     */
     private array $composerDefinition;
 
-    private JsonFile $composerJson;
-
-    /** @var array<string> */
+    /** @var list<string> */
     private array $selectedPackages = [];
 
     /** @var string Architecture style: 'minimal' or 'hexagonal' */
     private string $architectureStyle = 'minimal';
 
-    public function __construct(IOInterface $io, string $projectRoot)
-    {
-        $this->io = $io;
-        $this->projectRoot = $projectRoot;
-        $this->composerJson = new JsonFile($projectRoot . '/composer.json');
-        $this->composerDefinition = $this->composerJson->read();
-    }
+    public function __construct(
+        private readonly InstallerIo $io,
+        private readonly string $projectRoot,
+    ) {
+        $definition = json_decode(
+            $this->readFile($this->backendComposerFile()),
+            true,
+            512,
+            JSON_THROW_ON_ERROR,
+        );
+        if (! is_array($definition)) {
+            throw new RuntimeException('backend/composer.json does not contain a JSON object');
+        }
 
-    /**
-     * Main entry point - called by Composer's post-create-project-cmd
-     */
-    public static function install(Event $event): void
-    {
-        $io = $event->getIO();
-        $composer = $event->getComposer();
-
-        // Get the project root (where composer.json is)
-        $projectRoot = self::getProjectRoot($composer);
-
-        $installer = new self($io, $projectRoot);
-        $installer->run();
+        /** @var array<string, mixed> $definition */
+        $this->composerDefinition = $definition;
     }
 
     /**
@@ -284,10 +278,10 @@ class OptionalPackages
             $this->promptForPackageGroup($groupName, self::PACKAGE_GROUPS[$groupName]);
         }
 
-        // Update project name based on directory (do this FIRST before package selection writes)
+        // Name the project after its directory
         $this->updateProjectName();
 
-        // Apply selected packages to composer.json
+        // Apply selected packages to backend/composer.json
         $this->applyPackageSelections();
 
         // Copy config files for selected packages
@@ -312,24 +306,21 @@ class OptionalPackages
         // Set up migrations infrastructure if Doctrine Migrations was selected
         $this->setupMigrations();
 
+        // Set up bin/console if Symfony Console was selected
+        $this->setupConsole();
+
         // Set up OpenAPI generator if selected
         $this->setupOpenApi();
 
         // Remove installer from project
         $this->removeInstaller();
 
+        // Persist every composer.json change made above
+        $this->writeComposerDefinition();
+
         $this->io->write('');
         $this->io->write('<info>✓ Package selection complete!</info>');
         $this->io->write('');
-    }
-
-    /**
-     * Get the project root directory
-     */
-    private static function getProjectRoot(Composer $composer): string
-    {
-        // The project root is where the root composer.json is
-        return dirname(Factory::getComposerFile());
     }
 
     /**
@@ -360,8 +351,7 @@ class OptionalPackages
             $this->io->write('');
             $this->io->write('  <comment>Your project will include:</comment>');
             $this->io->write('  <comment>  - HealthCheck module as example bounded context</comment>');
-            $this->io->write('  <comment>  - Core/ for shared domain elements</comment>');
-            $this->io->write('  <comment>  - Base/ for shared infrastructure</comment>');
+            $this->io->write('  <comment>  - Core/ for shared domain elements and infrastructure</comment>');
             $this->io->write('  <comment>  - Full Ports & Adapters pattern</comment>');
         } else {
             $this->architectureStyle = 'minimal';
@@ -404,28 +394,29 @@ class OptionalPackages
         }
 
         $this->io->write('');
-        $this->io->write('<info>Updating composer.json with selected packages...</info>');
+        $this->io->write('<info>Updating backend/composer.json with selected packages...</info>');
 
         foreach ($architecturePackages as $package => $version) {
-            $this->composerDefinition['require'][$package] = $version;
-            $this->io->write(sprintf('  Added <info>%s</info>: %s', $package, $version));
+            $this->addPackage($package, $version);
         }
 
         foreach ($this->selectedPackages as $groupName) {
-            $config = self::PACKAGE_GROUPS[$groupName];
-
-            /** @var array<string, string> $packages */
-            $packages = $config['packages'];
-            $section = $config['devOnly'] ? 'require-dev' : 'require';
-
-            foreach ($packages as $package => $version) {
-                $this->composerDefinition[$section][$package] = $version;
-                $this->io->write(sprintf('  Added <info>%s</info>: %s', $package, $version));
+            foreach (self::PACKAGE_GROUPS[$groupName]['packages'] as $package => $version) {
+                $this->addPackage($package, $version);
             }
         }
+    }
 
-        // Always add packages to backend/composer.json (unified approach for both architectures)
-        $this->syncPackagesToBackendComposer();
+    /**
+     * Add a package constraint to the require section
+     */
+    private function addPackage(string $package, string $version): void
+    {
+        $packages = $this->definitionSection('require');
+        $packages[$package] = $version;
+        $this->composerDefinition['require'] = $packages;
+
+        $this->io->write(sprintf('  Added <info>%s</info>: %s', $package, $version));
     }
 
     /**
@@ -475,7 +466,7 @@ class OptionalPackages
         $this->io->write('<info>Registering ConfigProviders...</info>');
 
         $configFile = $this->projectRoot . '/backend/config/config.php';
-        $content = file_get_contents($configFile);
+        $content = $this->readFile($configFile);
 
         // Find the insertion point (before Application ConfigProvider)
         $marker = '    // Application';
@@ -514,8 +505,8 @@ class OptionalPackages
 
         foreach ($this->selectedPackages as $groupName) {
             $config = self::PACKAGE_GROUPS[$groupName];
-            if (isset($config['middleware']) && $config['middleware'] !== null) {
-                $position = $config['middlewarePos'] ?? 'after-routing';
+            if ($config['middleware'] !== null) {
+                $position = $config['middlewarePos'];
                 $middlewareToAdd[$position][] = [
                     'class'   => $config['middleware'],
                     'comment' => $this->getMiddlewareComment($groupName),
@@ -539,7 +530,7 @@ class OptionalPackages
         $this->io->write('<info>Registering middleware...</info>');
 
         $pipelineFile = $this->projectRoot . '/backend/config/pipeline.php';
-        $content = file_get_contents($pipelineFile);
+        $content = $this->readFile($pipelineFile);
 
         // Add "first" middleware (directly inside the error handler)
         if (! empty($middlewareToAdd['first'])) {
@@ -633,36 +624,59 @@ class OptionalPackages
     }
 
     /**
-     * Set up console command example if Symfony Console was selected
+     * Set up bin/console if Symfony Console was selected
+     *
+     * Minimal projects also get the example command App\Application\Command\HealthCheckCommand,
+     * which bin/console registers.
      */
-    private function setupConsoleExample(): void
+    private function setupConsole(): void
     {
         if (! in_array('console', $this->selectedPackages, true)) {
             return;
         }
 
         $this->io->write('');
-        $this->io->write('<info>Setting up Console example...</info>');
+        $this->io->write('<info>Setting up Symfony Console...</info>');
+
+        $this->installConsoleScript();
+
+        if ($this->architectureStyle !== 'minimal') {
+            $this->io->write('  <comment>Register your commands in bin/console, then run: php bin/console list</comment>');
+
+            return;
+        }
 
         $commandDir = $this->projectRoot . '/backend/src/App/Application/Command';
-        $templateDir = __DIR__ . '/Resources';
-
-        // Create Command directory
         if (! is_dir($commandDir)) {
             mkdir($commandDir, 0755, true);
         }
 
-        // Copy example command
-        $commandSource = $templateDir . '/commands/HealthCheckCommand.php';
-        $commandTarget = $commandDir . '/HealthCheckCommand.php';
-        if (file_exists($commandSource)) {
-            copy($commandSource, $commandTarget);
-            $this->io->write('  Created <info>Command/HealthCheckCommand.php</info>');
-        }
+        copy(__DIR__ . '/Resources/commands/HealthCheckCommand.php', $commandDir . '/HealthCheckCommand.php');
+        $this->io->write('  Created <info>Command/HealthCheckCommand.php</info>');
 
         $this->io->write('');
         $this->io->write('  <comment>✨ Console example ready!</comment>');
         $this->io->write('  <comment>Run: php bin/console app:health-check</comment>');
+    }
+
+    /**
+     * Copy bin/console (Symfony Console application), unless the project already has one
+     */
+    private function installConsoleScript(): void
+    {
+        $binDir = $this->projectRoot . '/backend/bin';
+        if (! is_dir($binDir)) {
+            mkdir($binDir, 0755, true);
+        }
+
+        $consoleTarget = $binDir . '/console';
+        if (file_exists($consoleTarget)) {
+            return;
+        }
+
+        copy(__DIR__ . '/Resources/bin/console', $consoleTarget);
+        chmod($consoleTarget, 0755);
+        $this->io->write('  Created <info>bin/console</info>');
     }
 
     /**
@@ -739,19 +753,7 @@ class OptionalPackages
         $this->io->write('');
         $this->io->write('<info>Setting up OpenAPI Generator...</info>');
 
-        // Copy bin/console if it doesn't exist
-        $binDir = $this->projectRoot . '/backend/bin';
-        if (! is_dir($binDir)) {
-            mkdir($binDir, 0755, true);
-        }
-
-        $consoleSource = __DIR__ . '/Resources/bin/console';
-        $consoleTarget = $binDir . '/console';
-        if (file_exists($consoleSource) && ! file_exists($consoleTarget)) {
-            copy($consoleSource, $consoleTarget);
-            chmod($consoleTarget, 0755);
-            $this->io->write('  Created <info>bin/console</info>');
-        }
+        $this->installConsoleScript();
 
         // Create docs directory
         $docsDir = $this->projectRoot . '/backend/docs';
@@ -760,28 +762,25 @@ class OptionalPackages
             $this->io->write('  Created <info>docs/</info> directory');
         }
 
-        // Add composer scripts
-        if (! isset($this->composerDefinition['scripts'])) {
-            $this->composerDefinition['scripts'] = [];
-        }
-
         // Add docs script (pass config file path)
-        $this->composerDefinition['scripts']['docs'] = 'php bin/console openapi:generate config/autoload/openapi.yaml';
+        $scripts = $this->definitionSection('scripts');
+        $scripts['docs'] = 'php bin/console openapi:generate config/autoload/openapi.yaml';
 
         // Add to check script
-        if (isset($this->composerDefinition['scripts']['check'])) {
-            if (is_array($this->composerDefinition['scripts']['check'])) {
-                if (! in_array('@docs', $this->composerDefinition['scripts']['check'], true)) {
-                    $this->composerDefinition['scripts']['check'][] = '@docs';
-                }
-            }
+        $check = $scripts['check'] ?? [];
+        if (is_string($check)) {
+            $check = [$check];
         }
+        if (is_array($check) && ! in_array('@docs', $check, true)) {
+            $check[] = '@docs';
+        }
+        $scripts['check'] = $check;
+        $this->composerDefinition['scripts'] = $scripts;
 
         // Add script description
-        if (! isset($this->composerDefinition['scripts-descriptions'])) {
-            $this->composerDefinition['scripts-descriptions'] = [];
-        }
-        $this->composerDefinition['scripts-descriptions']['docs'] = 'Generate OpenAPI documentation (YAML + JSON).';
+        $descriptions = $this->definitionSection('scripts-descriptions');
+        $descriptions['docs'] = 'Generate OpenAPI documentation (YAML + JSON).';
+        $this->composerDefinition['scripts-descriptions'] = $descriptions;
 
         $this->io->write('  Added <info>composer docs</info> script');
         $this->io->write('  Added OpenAPI generation to <info>composer check</info>');
@@ -807,9 +806,6 @@ class OptionalPackages
 
         // Create logs directory
         $this->createLogsDirectory();
-
-        // Set up console command example if Symfony Console was selected
-        $this->setupConsoleExample();
 
         $this->io->write('');
         $this->io->write('  <comment>✨ Minimal structure created!</comment>');
@@ -873,11 +869,8 @@ class OptionalPackages
         // Create logs directory
         $this->createLogsDirectory();
 
-        // Update composer.json autoloading for hexagonal structure
+        // Update backend/composer.json autoloading for hexagonal structure
         $this->updateAutoloadingForHexagonal();
-
-        // Update backend/composer.json autoloading as well
-        $this->updateBackendComposerJson();
 
         // Register module ConfigProviders
         $this->registerHexagonalConfigProviders();
@@ -911,161 +904,88 @@ class OptionalPackages
     /**
      * Update autoloading for hexagonal structure
      *
-     * Replaces the default App\ namespace with explicit hexagonal module namespaces:
-     * - Core\ → backend/src/Core/
-     * - HealthCheck\ → backend/src/HealthCheck/
-     * - Article\ → backend/src/Article/
+     * Replaces the default App\ namespace with explicit hexagonal module namespaces
+     * (paths relative to backend/, where composer runs):
+     * - Core\ → src/Core/
+     * - HealthCheck\ → src/HealthCheck/
+     * - Article\ → src/Article/
      *
      * Note: When adding new modules, you must add their namespace to composer.json.
      */
     private function updateAutoloadingForHexagonal(): void
     {
-        // Ensure autoload exists and has psr-4
-        if (!isset($this->composerDefinition['autoload'])) {
-            $this->composerDefinition['autoload'] = [];
-        }
-        if (!isset($this->composerDefinition['autoload']['psr-4'])) {
-            $this->composerDefinition['autoload']['psr-4'] = [];
-        }
+        $autoload = $this->definitionSection('autoload');
+        $psr4 = is_array($autoload['psr-4'] ?? null) ? $autoload['psr-4'] : [];
 
-        // Remove default namespaces from skeleton
-        unset($this->composerDefinition['autoload']['psr-4']['App\\']);
-        unset($this->composerDefinition['autoload']['psr-4']['SkeletonInstaller\\']);
+        // Remove the default namespace from skeleton
+        unset($psr4['App\\']);
 
         // Add explicit hexagonal module namespaces
-        $this->composerDefinition['autoload']['psr-4']['Core\\'] = 'backend/src/Core/';
-        $this->composerDefinition['autoload']['psr-4']['HealthCheck\\'] = 'backend/src/HealthCheck/';
-        $this->composerDefinition['autoload']['psr-4']['Article\\'] = 'backend/src/Article/';
+        $psr4['Core\\'] = 'src/Core/';
+        $psr4['HealthCheck\\'] = 'src/HealthCheck/';
+        $psr4['Article\\'] = 'src/Article/';
 
-        // Remove vendor-dir config for hexagonal projects
-        // For hexagonal architecture, composer should run from backend/ directory
-        // The vendor-dir config causes autoloader path issues in Docker
-        if (isset($this->composerDefinition['config']['vendor-dir'])) {
-            unset($this->composerDefinition['config']['vendor-dir']);
-        }
+        $autoload['psr-4'] = $psr4;
+        $this->composerDefinition['autoload'] = $autoload;
 
-        // Ensure autoload-dev exists and has psr-4
-        if (!isset($this->composerDefinition['autoload-dev'])) {
-            $this->composerDefinition['autoload-dev'] = [];
-        }
-        if (!isset($this->composerDefinition['autoload-dev']['psr-4'])) {
-            $this->composerDefinition['autoload-dev']['psr-4'] = new \stdClass();
-        }
-
-        // Remove App\Tests\ namespace if it exists (test structure changes with hexagonal)
-        if (isset($this->composerDefinition['autoload-dev']['psr-4']['App\\Tests\\'])) {
-            unset($this->composerDefinition['autoload-dev']['psr-4']['App\\Tests\\']);
-        }
-
-        // If psr-4 is empty after cleanup, ensure it's still an object for valid JSON
-        if (empty((array) $this->composerDefinition['autoload-dev']['psr-4'])) {
-            $this->composerDefinition['autoload-dev']['psr-4'] = new \stdClass();
-        }
-    }
-
-    /**
-     * Update backend/composer.json with hexagonal module namespaces
-     *
-     * The backend composer.json is used by Docker when regenerating the autoloader,
-     * so it needs to have the same namespaces but with paths relative to backend/src/
-     */
-    private function updateBackendComposerJson(): void
-    {
-        $backendComposerFile = $this->projectRoot . '/backend/composer.json';
-
-        if (!file_exists($backendComposerFile)) {
-            return;
-        }
-
-        $backendComposer = json_decode(file_get_contents($backendComposerFile), true);
-
-        if (!$backendComposer) {
-            $this->io->write('  <warning>Could not read backend/composer.json</warning>');
-            return;
-        }
-
-        // Update autoload section with hexagonal namespaces (paths without backend/ prefix)
-        if (!isset($backendComposer['autoload'])) {
-            $backendComposer['autoload'] = [];
-        }
-        if (!isset($backendComposer['autoload']['psr-4'])) {
-            $backendComposer['autoload']['psr-4'] = [];
-        }
-
-        // Remove default skeleton namespaces
-        unset($backendComposer['autoload']['psr-4']['App\\']);
-        unset($backendComposer['autoload']['psr-4']['SkeletonInstaller\\']);
-
-        // Add hexagonal namespaces (relative to backend/src/)
-        $backendComposer['autoload']['psr-4']['Core\\'] = 'src/Core/';
-        $backendComposer['autoload']['psr-4']['HealthCheck\\'] = 'src/HealthCheck/';
-        $backendComposer['autoload']['psr-4']['Article\\'] = 'src/Article/';
-
-        // Remove test namespaces from autoload-dev
-        if (isset($backendComposer['autoload-dev']['psr-4']['App\\Tests\\'])) {
-            unset($backendComposer['autoload-dev']['psr-4']['App\\Tests\\']);
-        }
-
-        // Ensure autoload-dev psr-4 is an object (not array) for valid JSON
-        if (empty($backendComposer['autoload-dev']['psr-4'])) {
-            $backendComposer['autoload-dev']['psr-4'] = new \stdClass();
-        }
-
-        // Write updated backend/composer.json
-        $json = json_encode($backendComposer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
-        file_put_contents($backendComposerFile, $json);
+        // The module test namespaces are covered by the module namespaces above
+        $autoloadDev = $this->definitionSection('autoload-dev');
+        $devPsr4 = is_array($autoloadDev['psr-4'] ?? null) ? $autoloadDev['psr-4'] : [];
+        unset($devPsr4['App\\Tests\\']);
+        $autoloadDev['psr-4'] = $devPsr4;
+        $this->composerDefinition['autoload-dev'] = $autoloadDev;
 
         $this->io->write('  Updated <info>backend/composer.json</info> with hexagonal namespaces');
     }
 
+
     /**
-     * Sync optional packages from root composer.json to backend/composer.json
-     * This is needed for hexagonal projects where composer runs from backend directory
+     * Write the composer definition to backend/composer.json
      */
-    private function syncPackagesToBackendComposer(): void
+    private function writeComposerDefinition(): void
     {
-        $backendComposerFile = $this->projectRoot . '/backend/composer.json';
+        $definition = $this->composerDefinition;
 
-        if (!file_exists($backendComposerFile)) {
-            return;
-        }
-
-        $backendComposer = json_decode(file_get_contents($backendComposerFile), true);
-
-        if (!$backendComposer) {
-            $this->io->write('  <warning>Could not read backend/composer.json for package sync</warning>');
-            return;
-        }
-
-        // Ensure sections exist
-        if (!isset($backendComposer['require'])) {
-            $backendComposer['require'] = [];
-        }
-        if (!isset($backendComposer['require-dev'])) {
-            $backendComposer['require-dev'] = [];
-        }
-
-        // Sync require packages (skip php constraint)
-        if (isset($this->composerDefinition['require'])) {
-            foreach ($this->composerDefinition['require'] as $package => $version) {
-                if ($package !== 'php') {
-                    $backendComposer['require'][$package] = $version;
-                }
+        // Empty PSR-4 maps must stay JSON objects
+        foreach (['autoload', 'autoload-dev'] as $section) {
+            if (is_array($definition[$section] ?? null) && ($definition[$section]['psr-4'] ?? null) === []) {
+                $definition[$section]['psr-4'] = new stdClass();
             }
         }
 
-        // Sync require-dev packages
-        if (isset($this->composerDefinition['require-dev'])) {
-            foreach ($this->composerDefinition['require-dev'] as $package => $version) {
-                $backendComposer['require-dev'][$package] = $version;
-            }
+        $json = json_encode($definition, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES | JSON_THROW_ON_ERROR);
+        if (file_put_contents($this->backendComposerFile(), $json . PHP_EOL) === false) {
+            throw new RuntimeException('Cannot write ' . $this->backendComposerFile());
         }
 
-        // Write updated backend/composer.json
-        $json = json_encode($backendComposer, JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . PHP_EOL;
-        file_put_contents($backendComposerFile, $json);
+        $this->io->write('  <info>✓</info> Updated <info>backend/composer.json</info>');
+    }
 
-        $this->io->write('  Synced packages to <info>backend/composer.json</info>');
+    /**
+     * A top-level section of the composer definition, empty when it is missing
+     *
+     * @return array<mixed>
+     */
+    private function definitionSection(string $key): array
+    {
+        $section = $this->composerDefinition[$key] ?? [];
+
+        return is_array($section) ? $section : [];
+    }
+
+    private function backendComposerFile(): string
+    {
+        return $this->projectRoot . '/backend/composer.json';
+    }
+
+    private function readFile(string $file): string
+    {
+        $content = file_get_contents($file);
+        if ($content === false) {
+            throw new RuntimeException('Cannot read ' . $file);
+        }
+
+        return $content;
     }
 
     /**
@@ -1074,13 +994,13 @@ class OptionalPackages
     private function registerHexagonalConfigProviders(): void
     {
         $configFile = $this->projectRoot . '/backend/config/config.php';
-        $content = file_get_contents($configFile);
+        $content = $this->readFile($configFile);
 
         // Replace App ConfigProvider with hexagonal module ConfigProviders
         // Try both with and without leading backslash
         $replacement = "Core\\Infrastructure\\Config\\ConfigProvider::class,\n"
-            . "    HealthCheck\\Application\\Config\\ConfigProvider::class,\n"
-            . "    Article\\Application\\Config\\ConfigProvider::class";
+            . "    HealthCheck\\Infrastructure\\Config\\ConfigProvider::class,\n"
+            . "    Article\\Infrastructure\\Config\\ConfigProvider::class";
 
         $content = str_replace(
             "App\\Application\\Config\\ConfigProvider::class",
@@ -1184,8 +1104,7 @@ class OptionalPackages
 
     /**
      * Update project name in composer.json based on directory name
-     * Note: This modifies $this->composerDefinition in memory but doesn't write to disk.
-     * The write happens later in applyPackageSelections().
+     * Note: This modifies $this->composerDefinition in memory; writeComposerDefinition() persists it.
      */
     private function updateProjectName(): void
     {
@@ -1199,8 +1118,8 @@ class OptionalPackages
             // Sanitize directory name to match Composer's package name requirements
             $projectName = strtolower($projectDir);
             $projectName = str_replace([' ', '_'], '-', $projectName);
-            $projectName = preg_replace('/[^a-z0-9\-._]/', '', $projectName);
-            $projectName = preg_replace('/[\-._]{2,}/', '-', $projectName);
+            $projectName = preg_replace('/[^a-z0-9\-._]/', '', $projectName) ?? '';
+            $projectName = preg_replace('/[\-._]{2,}/', '-', $projectName) ?? '';
             $projectName = trim($projectName, '-._');
 
             // Ensure it starts with a letter or number
@@ -1245,6 +1164,7 @@ class OptionalPackages
         // Always remove root composer.json and quality configs (both architectures use backend/)
         $this->removeRootComposerJson();
         $this->removeRootQualityConfigs();
+        $this->removeSkeletonRepositoryFiles();
 
         $this->io->write('  <info>✓</info> Installer removed');
 
@@ -1299,6 +1219,36 @@ class OptionalPackages
     }
 
     /**
+     * Remove files that belong to the skeleton repository, not to the generated project:
+     * its CI workflow checks the root composer.json removed above, and its security policy
+     * and contribution guide name the skeleton
+     */
+    private function removeSkeletonRepositoryFiles(): void
+    {
+        $files = [
+            '.github/workflows/ci.yml',
+            'SECURITY.md',
+            'CONTRIBUTING.md',
+        ];
+
+        foreach ($files as $file) {
+            $filePath = $this->projectRoot . '/' . $file;
+            if (file_exists($filePath)) {
+                if (@unlink($filePath)) {
+                    $this->io->write("  <info>✓</info> Removed skeleton $file");
+                } else {
+                    $this->io->write("  <warning>⚠</warning> Could not remove skeleton $file");
+                }
+            }
+        }
+
+        $workflowDir = $this->projectRoot . '/.github/workflows';
+        if (is_dir($workflowDir) && scandir($workflowDir) === ['.', '..']) {
+            rmdir($workflowDir);
+        }
+    }
+
+    /**
      * Replace skeleton README with project-specific README
      */
     private function replaceReadme(): void
@@ -1332,32 +1282,26 @@ class OptionalPackages
      */
     private function removeFromAutoload(): void
     {
-        if (isset($this->composerDefinition['autoload']['psr-4']['SkeletonInstaller\\'])) {
-            unset($this->composerDefinition['autoload']['psr-4']['SkeletonInstaller\\']);
+        $autoload = $this->definitionSection('autoload');
+        if (! is_array($autoload['psr-4'] ?? null)) {
+            return;
         }
+
+        unset($autoload['psr-4']['SkeletonInstaller\\']);
+        $this->composerDefinition['autoload'] = $autoload;
     }
 
     /**
      * Remove installer scripts from composer.json
+     *
+     * setup-installer calls this installer; post-create-project-cmd starts setup.sh, which deletes
+     * itself after a successful setup.
      */
     private function removeInstallerScripts(): void
     {
-        // Remove the post-create-project-cmd that calls the installer
-        if (isset($this->composerDefinition['scripts']['post-create-project-cmd'])) {
-            $scripts = $this->composerDefinition['scripts']['post-create-project-cmd'];
-
-            if (is_array($scripts)) {
-                $scripts = array_filter($scripts, function ($script) {
-                    return ! str_contains($script, 'SkeletonInstaller');
-                });
-                $this->composerDefinition['scripts']['post-create-project-cmd'] = array_values($scripts);
-            }
-
-            // If empty, remove the key entirely
-            if (empty($this->composerDefinition['scripts']['post-create-project-cmd'])) {
-                unset($this->composerDefinition['scripts']['post-create-project-cmd']);
-            }
-        }
+        $scripts = $this->definitionSection('scripts');
+        unset($scripts['setup-installer'], $scripts['post-create-project-cmd']);
+        $this->composerDefinition['scripts'] = $scripts;
     }
 
     /**

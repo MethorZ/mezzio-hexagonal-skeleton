@@ -494,9 +494,11 @@ vendor/bin/doctrine-migrations status
 # List all commands
 php bin/console
 
-# Run a command
-php bin/console app:your-command
+# Run the example command (registered in bin/console)
+php bin/console app:health-check
 ```
+
+Register your own commands in `bin/console` with `$application->addCommand(...)`.
 
 ---
 

@@ -27,6 +27,11 @@ services:
       - ./docker/mysql/init:/docker-entrypoint-initdb.d:ro
     networks:
       - app-network-prod
+    # The image runs as the mysql user and needs no capabilities
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
     healthcheck:
       # Reads the password from the container environment, not from the command line
       test: ["CMD-SHELL", "MYSQL_PWD=\"$$MYSQL_ROOT_PASSWORD\" mysqladmin ping -h localhost -u root"]
@@ -50,7 +55,23 @@ services:
       dockerfile: docker/backend/Dockerfile
       target: production
     ports:
-      - "${BACKEND_PORT:-80}:80"
+      # nginx listens on the unprivileged port 8080 inside the container
+      - "${BACKEND_PORT:-80}:8080"
+    # The image runs as www-data and needs no capabilities. The root filesystem is
+    # read-only: only data/ (volume), data/cache, /tmp and the log directories are writable.
+    read_only: true
+    cap_drop:
+      - ALL
+    security_opt:
+      - no-new-privileges:true
+    tmpfs:
+      - /tmp:size=64m,mode=1777
+      - /var/log/nginx:size=32m,uid=33,gid=33,mode=0755
+      - /var/log/php:size=32m,uid=33,gid=33,mode=0755
+      # Config and route caches belong to the image version: rebuilt on every start
+      - /var/www/html/data/cache:size=32m,uid=33,gid=33,mode=0775
+    volumes:
+      - backend_data_prod:/var/www/html/data
     environment:
       # Database Connection
       - DB_HOST=database
@@ -77,6 +98,15 @@ services:
         condition: service_healthy
     networks:
       - app-network-prod
+    healthcheck:
+      # The image has no curl: PHP requests /health (allow_url_fopen is off in php.ini,
+      # this call enables it for itself only)
+      test: ["CMD", "php", "-d", "allow_url_fopen=1", "-r", "exit(@file_get_contents('http://127.0.0.1:8080/health') === false ? 1 : 0);"]
+      interval: 30s
+      timeout: 5s
+      retries: 3
+      # Covers the database wait (up to 60 s) and migrations in start.sh
+      start_period: 90s
     restart: always
     # Production resource limits
     deploy:
@@ -94,5 +124,7 @@ networks:
 
 volumes:
   db_data_prod:
+    driver: local
+  backend_data_prod:
     driver: local
 

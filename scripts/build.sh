@@ -3,6 +3,9 @@
 
 set -e
 
+source "$(dirname "${BASH_SOURCE[0]}")/compose.sh"
+require_docker_compose || exit 1
+
 # Colors for output
 GREEN='\033[0;32m'
 BLUE='\033[0;34m'
@@ -21,12 +24,12 @@ fi
 
 # Build production image
 echo -e "${BLUE}📦 Building production Docker image...${NC}"
-docker-compose --env-file .env.prod -f docker-compose.prod.yml build
+"${DOCKER_COMPOSE[@]}" --env-file .env.prod -f docker-compose.prod.yml build
 
 echo ""
 echo -e "${GREEN}✅ Production image built successfully${NC}"
 echo ""
 echo "To start production environment:"
-echo "  docker-compose --env-file .env.prod -f docker-compose.prod.yml up -d"
+echo "  ${DOCKER_COMPOSE[*]} --env-file .env.prod -f docker-compose.prod.yml up -d"
 echo ""
 

@@ -6,11 +6,13 @@ echo "🚀 Starting Backend..."
 # Create necessary directories
 mkdir -p /var/www/html/data/cache
 mkdir -p /var/log/php
-mkdir -p /var/log/supervisor
 
-# Set permissions
-chown -R www-data:www-data /var/www/html/data/cache
-chmod -R 775 /var/www/html/data/cache
+# Set permissions. Only the development image runs as root; the production image runs as
+# www-data and ships these directories with the right owner.
+if [ "$(id -u)" -eq 0 ]; then
+    chown -R www-data:www-data /var/www/html/data/cache
+    chmod -R 775 /var/www/html/data/cache
+fi
 
 # Regenerate autoloader to ensure paths are correct for Docker environment
 # The autoloader may have been generated from the project root with different paths.

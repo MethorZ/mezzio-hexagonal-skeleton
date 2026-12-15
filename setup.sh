@@ -24,12 +24,9 @@ if ! command -v docker &> /dev/null; then
     exit 1
 fi
 
-# Check if Docker Compose is installed
-if ! command -v docker-compose &> /dev/null && ! docker compose version &> /dev/null; then
-    echo -e "${RED}Docker Compose is not installed${NC}"
-    echo "Please install Docker Compose from: https://docs.docker.com/compose/install/"
-    exit 1
-fi
+# Check if Docker Compose is installed (v2 plugin preferred, v1 binary as fallback)
+source "$(dirname "${BASH_SOURCE[0]}")/scripts/compose.sh"
+require_docker_compose || exit 1
 
 # Check if Docker daemon is running
 if ! docker info > /dev/null 2>&1; then
@@ -145,13 +142,13 @@ echo ""
 
 # Build Docker images
 echo -e "${BLUE}Building Docker images (this may take a few minutes on first run)...${NC}"
-docker-compose build
+"${DOCKER_COMPOSE[@]}" build
 echo -e "${GREEN}Docker images built${NC}"
 echo ""
 
 # Start containers
 echo -e "${BLUE}Starting Docker containers...${NC}"
-docker-compose up -d
+"${DOCKER_COMPOSE[@]}" up -d
 echo -e "${GREEN}Containers started${NC}"
 echo ""
 
@@ -168,7 +165,7 @@ SETUP_FAILED=0
 
 # Check 1: Containers are running
 echo -n "  Checking containers... "
-if docker-compose ps | grep -q "Up"; then
+if "${DOCKER_COMPOSE[@]}" ps | grep -q "Up"; then
     echo -e "${GREEN}✓${NC}"
 else
     echo -e "${RED}✗ Containers not running${NC}"
@@ -226,14 +223,14 @@ else
     echo -e "    ${RED}✗ Backend not responding after 60s${NC}"
     echo ""
     echo -e "${YELLOW}Checking container logs for errors:${NC}"
-    docker-compose logs --tail=20 backend
+    "${DOCKER_COMPOSE[@]}" logs --tail=20 backend
     echo ""
     SETUP_FAILED=1
 fi
 
 # Check 3: No critical errors in logs
 echo -n "  Checking for errors... "
-if docker-compose logs backend 2>&1 | grep -qi "fatal\|critical"; then
+if "${DOCKER_COMPOSE[@]}" logs backend 2>&1 | grep -qi "fatal\|critical"; then
     echo -e "${YELLOW}⚠ Warnings in logs (may be normal)${NC}"
 else
     echo -e "${GREEN}✓${NC}"

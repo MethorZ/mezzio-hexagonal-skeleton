@@ -246,7 +246,6 @@ The **orchestration layer** that implements use cases.
 - **Application Services**: Use case implementations
 - **Request DTOs**: Input data structures
 - **Response DTOs**: Output data structures
-- **Config**: Dependency injection and routing configuration
 
 **Example Service**:
 ```php
@@ -314,6 +313,7 @@ The **adapter layer** that connects to external systems.
 - **Handlers**: HTTP request handlers (inbound adapters)
 - **Repositories**: Database implementations (outbound adapters)
 - **External Service Clients**: API clients, message queues, etc.
+- **Config**: `ConfigProvider` wiring ports to adapters (DI and routing); it lives here so Application never imports Infrastructure
 
 **Example Repository (Outbound Adapter)**:
 ```php
@@ -514,8 +514,7 @@ Each module follows this structure:
 ├── Application/
 │   ├── Service/              # Application services (use cases)
 │   ├── Request/              # Request DTOs
-│   ├── Response/             # Response DTOs
-│   └── Config/               # DI configuration
+│   └── Response/             # Response DTOs
 ├── Domain/
 │   ├── Entity/               # Entities and aggregates
 │   ├── ValueObject/          # Value objects
@@ -523,6 +522,7 @@ Each module follows this structure:
 │   ├── Port/                 # Repository interfaces (outbound ports)
 │   └── Exception/            # Domain exceptions
 └── Infrastructure/
+    ├── Config/               # DI and routing configuration (ConfigProvider)
     ├── Handler/              # HTTP handlers (inbound adapters)
     └── Repository/           # Repository implementations (outbound adapters)
 ```
@@ -614,7 +614,7 @@ class DbProductRepository implements ProductRepositoryInterface
 
 ### Step 4: Configure DI
 
-In `Product/Application/Config/ConfigProvider.php`:
+In `Product/Infrastructure/Config/ConfigProvider.php`:
 
 ```php
 public function getDependencies(): array
@@ -649,7 +649,7 @@ Add to `config/config.php`:
 ```php
 $aggregator = new ConfigAggregator([
     // ... existing
-    Product\Application\Config\ConfigProvider::class,
+    Product\Infrastructure\Config\ConfigProvider::class,
 ], $cacheConfig['config_cache_path']);
 ```
 

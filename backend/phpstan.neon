@@ -20,7 +20,15 @@ parameters:
     excludePaths:
         - vendor
         - src/*/Tests/*
-        - src/SkeletonInstaller/*
+        # Templates for the generated project: analysed there, after the installer copied them
+        - src/SkeletonInstaller/Resources/*
+
+    # Composer provides these classes only while the installer runs as a Composer script; it is
+    # not a dependency of the skeleton
+    ignoreErrors:
+        -
+            identifier: class.notFound
+            path: src/SkeletonInstaller/Composer/*
 
     # Strict type checking
     inferPrivatePropertyTypeFromConstructor: true

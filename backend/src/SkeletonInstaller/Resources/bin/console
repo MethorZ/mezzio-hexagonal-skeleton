@@ -3,6 +3,7 @@
 
 declare(strict_types=1);
 
+use App\Application\Command\HealthCheckCommand;
 use MethorZ\OpenApi\Command\GenerateOpenApiCommand;
 use Symfony\Component\Console\Application;
 
@@ -17,5 +18,11 @@ if (class_exists(GenerateOpenApiCommand::class)) {
     $application->addCommand(new GenerateOpenApiCommand($container));
 }
 
-$application->run();
+// Example command created by the installer in minimal projects (Symfony Console selected)
+if (class_exists(HealthCheckCommand::class)) {
+    $application->addCommand(new HealthCheckCommand());
+}
 
+// Register your own commands here: $application->addCommand(new YourCommand(...));
+
+$application->run();
