@@ -1,7 +1,7 @@
 # ============================================
 # Development Stage - PHP 8.5 FPM + Nginx
 # ============================================
-FROM php:8.5.13-fpm-trixie AS development
+FROM php:8.6.1-fpm-trixie AS development
 
 # Install system dependencies
 RUN apt-get update && apt-get install -y \
@@ -78,7 +78,7 @@ CMD ["/usr/local/bin/start.sh"]
 # Production Base - runtime packages and PHP extensions,
 # shared by the dependency build and the runtime image
 # ============================================
-FROM php:8.5.13-fpm-trixie AS production-base
+FROM php:8.6.1-fpm-trixie AS production-base
 
 # Install system dependencies (minimal for production)
 # default-mysql-client: start.sh waits for the database before starting PHP-FPM
